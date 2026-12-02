@@ -16,11 +16,18 @@ public class SpaForwardController {
             "/checkout",
             "/orders",
             "/orders/{id}",
+            "/address",
             "/me",
             "/admin",
             "/admin/login",
             "/admin/dashboard",
-            "/admin/orders"
+            "/admin/orders",
+            "/admin/sales",
+            "/admin/categories",
+            "/admin/dishes",
+            "/admin/setmeals",
+            "/admin/employees",
+            "/admin/users"
     })
     public String forwardToIndex() {
         return "forward:/index.html";
