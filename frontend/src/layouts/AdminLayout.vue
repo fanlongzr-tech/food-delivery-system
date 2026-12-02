@@ -1,51 +1,73 @@
 <template>
   <div class="admin-shell">
-    <aside class="admin-sidebar">
-      <div class="admin-brand">
-        <span class="brand-mark">KB</span>
-        <div>
-          Kowloon Bites
-          <small>Merchant console</small>
-        </div>
-      </div>
-      <nav class="admin-nav">
-        <router-link to="/admin/dashboard" class="admin-nav-link" :class="{ active: route.name === 'admin-dashboard' }">
-          Overview
-        </router-link>
-        <router-link to="/admin/orders" class="admin-nav-link" :class="{ active: route.name === 'admin-orders' }">
-          Order board
-        </router-link>
-        <router-link to="/admin/sales" class="admin-nav-link" :class="{ active: route.name === 'admin-sales' }">
-          Sales
-        </router-link>
-        <router-link to="/admin/categories" class="admin-nav-link" :class="{ active: route.name === 'admin-categories' }">
-          Categories
-        </router-link>
-        <router-link to="/admin/dishes" class="admin-nav-link" :class="{ active: route.name === 'admin-dishes' }">
-          Dishes
-        </router-link>
-        <router-link to="/admin/setmeals" class="admin-nav-link" :class="{ active: route.name === 'admin-setmeals' }">
-          Setmeals
-        </router-link>
-        <router-link to="/admin/employees" class="admin-nav-link" :class="{ active: route.name === 'admin-employees' }">
-          Employees
-        </router-link>
-        <router-link to="/admin/users" class="admin-nav-link" :class="{ active: route.name === 'admin-users' }">
-          Customers
-        </router-link>
-      </nav>
-      <div class="admin-sidebar-foot">
-        Signed in as {{ auth.displayName }}
-        <button type="button" @click="signOut">Sign out</button>
-      </div>
-    </aside>
+    <AdminSidebarNav
+      v-if="!isMobile"
+      :collapsed="sidebarCollapsed"
+      @navigate="drawerOpen = false"
+    />
+
+    <el-drawer
+      v-if="isMobile"
+      v-model="drawerOpen"
+      direction="ltr"
+      size="260px"
+      :with-header="false"
+      class="admin-nav-drawer"
+      append-to-body
+    >
+      <AdminSidebarNav embedded @navigate="drawerOpen = false" />
+    </el-drawer>
 
     <main class="admin-main">
       <header class="admin-topbar">
+        <button
+          v-if="isMobile"
+          class="admin-menu-button"
+          type="button"
+          aria-label="Open navigation"
+          @click="drawerOpen = true"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <button
+          v-else-if="isDesktop"
+          class="admin-menu-button"
+          type="button"
+          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="collapsed = !collapsed"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path v-if="collapsed" d="M9 6l6 6-6 6" />
+            <path v-else d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
         <h1>{{ title }}</h1>
         <span class="spacer"></span>
         <span class="admin-user">{{ auth.displayName }}</span>
       </header>
+
+      <div v-if="isMobile" class="admin-mobile-banner">
+        Best viewed on a tablet or desktop. Pull the menu open with ☰.
+      </div>
+
       <div class="admin-content">
         <router-view />
       </div>
@@ -54,13 +76,20 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import AdminSidebarNav from '@/layouts/AdminSidebarNav.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useViewport } from '@/composables/useViewport'
 
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
+const { isMobile, isTablet, isDesktop } = useViewport()
+
+const drawerOpen = ref(false)
+const collapsed = ref(false)
+// md is always the 64px icon rail; lg/xl can toggle it manually.
+const sidebarCollapsed = computed(() => isTablet.value || collapsed.value)
 
 const title = computed(() => {
   const titles = {
@@ -75,9 +104,4 @@ const title = computed(() => {
   }
   return titles[route.name] || 'Merchant console'
 })
-
-function signOut() {
-  auth.logout()
-  router.push('/admin/login')
-}
 </script>

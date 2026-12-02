@@ -22,6 +22,27 @@
 
     <PageSkeleton v-if="loading" variant="table" :count="4" />
 
+    <div v-else-if="isMobile" class="stack">
+      <article v-for="user in users" :key="user.id" class="admin-item-card">
+        <div class="admin-item-head">
+          <strong>{{ user.name }}</strong>
+          <span class="muted">#{{ user.id }}</span>
+        </div>
+        <div class="admin-item-meta">
+          <span>{{ user.phone }}</span>
+          <span>Joined {{ formatTime(user.createTime) }}</span>
+        </div>
+      </article>
+      <EmptyState
+        v-if="!users.length"
+        class="surface"
+        :title="searched ? 'No customer found' : 'Search a customer'"
+        :description="
+          searched ? 'Q7 uses an exact phone match.' : 'Enter the phone number on the account.'
+        "
+      />
+    </div>
+
     <div v-else class="table-card">
       <el-table :data="users" row-key="id" style="width: 100%">
         <template #empty>
@@ -49,8 +70,10 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { getUsersByPhone } from '@/api/admin'
 import { useDebounce } from '@/composables/useDebounce'
+import { useViewport } from '@/composables/useViewport'
 import { formatTime } from '@/utils/format'
 
+const { isMobile } = useViewport()
 const phone = ref('')
 const users = ref([])
 const loading = ref(false)

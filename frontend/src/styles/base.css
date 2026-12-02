@@ -36,7 +36,7 @@ p {
 
 .page {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 24px 20px 40px;
 }
@@ -256,18 +256,42 @@ p {
   border-radius: var(--radius);
 }
 
-.w-15 { width: 15%; }
-.w-25 { width: 25%; }
-.w-30 { width: 30%; }
-.w-35 { width: 35%; }
-.w-40 { width: 40%; }
-.w-45 { width: 45%; }
-.w-55 { width: 55%; }
-.w-60 { width: 60%; }
-.w-70 { width: 70%; }
-.w-75 { width: 75%; }
-.w-80 { width: 80%; }
-.w-90 { width: 90%; }
+.w-15 {
+  width: 15%;
+}
+.w-25 {
+  width: 25%;
+}
+.w-30 {
+  width: 30%;
+}
+.w-35 {
+  width: 35%;
+}
+.w-40 {
+  width: 40%;
+}
+.w-45 {
+  width: 45%;
+}
+.w-55 {
+  width: 55%;
+}
+.w-60 {
+  width: 60%;
+}
+.w-70 {
+  width: 70%;
+}
+.w-75 {
+  width: 75%;
+}
+.w-80 {
+  width: 80%;
+}
+.w-90 {
+  width: 90%;
+}
 
 /* ---------- M2 empty states ---------- */
 .empty-state-rich {
@@ -326,6 +350,61 @@ p {
   .ps-table-head > :nth-child(n + 4),
   .ps-table-row > :nth-child(n + 4) {
     display: none;
+  }
+}
+
+/* ---------- M3 touch, safe-area and input details ---------- */
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  .el-button,
+  .icon-button,
+  .category-chip,
+  .filter-tab,
+  .menu-side-link {
+    min-height: 44px;
+  }
+
+  .add-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* ≥16px stops iOS Safari from zooming the page when an input receives focus. */
+  .el-input__inner,
+  .el-textarea__inner,
+  .el-select__wrapper,
+  .el-input-number input {
+    font-size: 16px !important;
+  }
+
+  .user-header-inner {
+    padding: 0 14px;
+  }
+}
+
+@media (hover: none) {
+  .dish-card:hover,
+  .setmeal-card:hover,
+  .order-card:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--line);
+  }
+
+  .nav-link:hover {
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .menu-side-link:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink-2);
   }
 }
 

@@ -4,13 +4,15 @@ Online food delivery demo (Meituan Waimai / HungryPanda style) with a customer o
 merchant back-office. MySQL is the system of record; the backend owns pricing, stock and order
 state; the frontend never sends prices.
 
-> **Status: M0 + M1 + M2 complete and verified (2026-12-02).** The customer flow
-> login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone and
-> desktop viewports. M1 adds three stock strategies, isolation switching, a virtual-thread stress
+> **Status: M0–M3 complete and verified (2026-12-02).** The customer flow
+> login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone,
+> tablet and desktop. M1 adds three stock strategies, isolation switching, a virtual-thread stress
 > matrix, keyset pagination, full admin CRUD, address management, Q12/Q14/Q15 + EXPLAIN, SSE, unpaid
 > timeout cancellation, deadlock retry and BCrypt upgrade. M2 adds skeleton/empty states, debounced
 > search, optimistic updates, a status timeline, ECharts, ESLint/Prettier/Vitest, route-level code
-> splitting and system dark mode. M3 (five-breakpoint device matching) remains.
+> splitting and system dark mode. M3 adds the five-tier breakpoint system: phone tabs → tablet
+> two-column with a cart drawer → desktop three columns, plus the merchant drawer / 64px rail /
+> 220px sidebar forms and touch-detail tuning.
 
 ## 1. Architecture
 
@@ -352,8 +354,19 @@ sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
 - The order board uses `EventSource('/api/admin/orders/stream?token=…')`; the backend publishes
   `orders-changed` after checkout, payment, cancellation and merchant transitions. EventSource cannot
   set headers, so the admin JWT is passed as a query parameter on that one endpoint.
-- Basic responsive behaviour: customer bottom tabs on small screens, desktop header above 900px;
-  merchant board switches from a table to cards below 900px.
+- Responsive structure (§10, M3), five breakpoints `xs < 640 / sm 640–767 / md 768–1023 /
+  lg 1024–1279 / xl ≥ 1280`:
+  - Customer phone: horizontal chip rail, 1 column (2 at ≥640), bottom tabs, `/cart` page.
+  - Customer tablet: 160px category sidebar + 2-column menu; the header Cart button opens a 380px
+    right-hand drawer instead of the tab bar.
+  - Customer desktop: 200px categories + 3-column vertical cards + 320px sticky cart panel.
+  - Merchant phone: hamburger drawer, desktop recommendation banner, order/dish/customer lists as
+    cards.
+  - Merchant tablet: fixed 64px icon rail; desktop: 220px sidebar with a manual collapse toggle.
+- Touch details: 44px minimum action targets on phones, 16px inputs (prevents iOS zoom), safe-area
+  padding on the tab bar, `touch-action: manipulation`, hover lift disabled under `hover: none`.
+- LAN device test: `cd frontend && npm.cmd run dev -- --host`, then open
+  `http://<PC-LAN-IP>:5173` on the phone. Vite proxies `/api`; MySQL stays on `127.0.0.1`.
 
 Frontend commands:
 
@@ -396,6 +409,12 @@ npm.cmd run format       :: Prettier write
 | M2 UI walkthrough | skeleton components wired into every list; debounced search filters without pressing Search; cart stepper updates optimistically; cancelled order shows `el-steps` timeline; empty state rendered for a no-match dish search |
 | M2 charts | Dashboard top-dish bar chart and Sales bar chart render from live data |
 | M2 dark mode | emulated `prefers-color-scheme: dark`; customer and admin screens switch tokens, chart colours and tables |
+| M3 customer matrix | 375, 390, 412, 640, 768, 1024, 1280, 1440 and 1920px: `scrollWidth == innerWidth`, no overflowing blocks |
+| M3 customer forms | phone tabs + chips (1→2 columns); tablet 160px sidebar + 2 columns; desktop 200px + 3 columns + 320px cart |
+| M3 merchant forms | 390px hidden sidebar + hamburger + banner + dish cards; 768px 64px icon rail; 1024/1366/1920px 220px sidebar |
+| M3 interactions | tablet header opens the cart drawer; desktop sidebar collapses to 64px and back |
+| M3 touch | 44px buttons/tabs, 16px inputs; landscape 844×390 has no overflow |
+| M3 dark | customer and admin at 390/1024px in dark mode, no overflow |
 
 ## 12. Repository layout
 
@@ -419,7 +438,7 @@ food-delivery-system/
 └── results/, data/              # Part B outputs (gitignored)
 ```
 
-## 13. Scope: M0 + M1 + M2 done, M3 remaining
+## 13. Scope: M0–M3 complete
 
 Done in M0:
 
@@ -445,8 +464,17 @@ Done in M2:
 - ECharts top-dish charts on Dashboard and Sales (tree-shaken, lazy chunk).
 - ESLint 10 flat config, Prettier, Vitest suite; route-level code splitting; system dark mode.
 
+Done in M3:
+
+- Five-tier `useViewport` (xs/sm/md/lg/xl) and structural switches; customer three-form layout with
+  category sidebars and a reusable cart panel/drawer; merchant drawer, 64px rail and collapsible
+  220px sidebar; phone card lists for orders, dishes and customers.
+- Touch targets, iOS input zoom prevention, safe-area padding and `hover: none` behaviour.
+- Device-matrix verification from 375px to 1920px plus landscape rotation, with zero horizontal
+  overflow and zero console errors.
+
 Not implemented (optional): setmeal linkage deduction and the deliberate deadlock demo from M1, plus
-vue-i18n and a manual dark-mode switch from M2. M3 adds the full five-breakpoint device matrix.
+vue-i18n and a manual dark-mode switch from M2.
 
 ## 14. Troubleshooting
 

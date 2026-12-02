@@ -34,101 +34,125 @@
       </div>
     </section>
 
-    <div v-if="categories.length" class="category-rail">
-      <button
-        v-for="category in categories"
-        :key="category.id"
-        type="button"
-        class="category-chip"
-        @click="scrollTo(category.id)"
-      >
-        {{ category.name }}
-      </button>
-    </div>
+    <div class="menu-layout">
+      <aside v-if="categories.length" class="menu-sidebar" aria-label="Menu sections">
+        <div class="menu-sidebar-title">Sections</div>
+        <button
+          v-for="category in categories"
+          :key="category.id"
+          type="button"
+          class="menu-side-link"
+          @click="scrollTo(category.id)"
+        >
+          <span class="menu-side-name">{{ category.name }}</span>
+          <span class="menu-side-count">{{ itemCount(category) }}</span>
+        </button>
+      </aside>
 
-    <PageSkeleton v-if="loading" variant="cards" :count="6" />
-
-    <template v-else>
-      <section
-        v-for="category in categories"
-        :id="`cat-${category.id}`"
-        :key="category.id"
-        class="menu-section"
-      >
-        <div class="section-title">
-          <h2>{{ category.name }}</h2>
-          <span class="muted">{{ itemCount(category) }}</span>
-        </div>
-
-        <div v-if="category.type === 1" class="dish-grid">
-          <article
-            v-for="dish in category.dishes"
-            :key="dish.id"
-            class="dish-card"
-            @click="openDish(dish)"
+      <div class="menu-body">
+        <div v-if="categories.length" class="category-rail">
+          <button
+            v-for="category in categories"
+            :key="category.id"
+            type="button"
+            class="category-chip"
+            @click="scrollTo(category.id)"
           >
-            <FoodThumb :name="dish.name" :seed="dish.id" />
-            <div class="dish-info">
-              <div class="dish-name">{{ dish.name }}</div>
-              <div class="dish-desc">{{ dish.description }}</div>
-              <div class="dish-meta">
-                <span class="price">{{ money(dish.price) }}</span>
-                <span v-if="dish.stock <= 0" class="sold-out">Sold out</span>
-                <span v-else-if="dish.stock <= 5" class="sold-out">Only {{ dish.stock }} left</span>
-                <button
-                  type="button"
-                  class="add-btn"
-                  :disabled="dish.stock <= 0"
-                  :aria-label="`Add ${dish.name}`"
-                  @click.stop="openDish(dish)"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          </article>
+            {{ category.name }}
+          </button>
         </div>
 
-        <div v-else class="dish-grid">
-          <article
-            v-for="setmeal in category.setmeals"
-            :key="setmeal.id"
-            class="setmeal-card"
-            @click="openSetmeal(setmeal)"
+        <PageSkeleton v-if="loading" variant="cards" :count="6" />
+
+        <template v-else>
+          <section
+            v-for="category in categories"
+            :id="`cat-${category.id}`"
+            :key="category.id"
+            class="menu-section"
           >
-            <FoodThumb :name="setmeal.name" :seed="setmeal.id + 100" />
-            <div class="dish-info">
-              <div class="dish-name">{{ setmeal.name }}</div>
-              <div class="dish-desc">{{ setmeal.description }}</div>
-              <div class="dish-meta">
-                <span class="price">{{ money(setmeal.price) }}</span>
-                <span v-if="setmeal.stock <= 0" class="sold-out">Sold out</span>
-                <button
-                  type="button"
-                  class="add-btn"
-                  :disabled="setmeal.stock <= 0"
-                  :aria-label="`Add ${setmeal.name}`"
-                  @click.stop="openSetmeal(setmeal)"
-                >
-                  +
-                </button>
-              </div>
+            <div class="section-title">
+              <h2>{{ category.name }}</h2>
+              <span class="muted">{{ itemCount(category) }}</span>
             </div>
-          </article>
-        </div>
-      </section>
 
-      <EmptyState
-        v-if="!categories.length"
-        class="surface"
-        title="The menu is empty"
-        description="Run the database initialization step (dbinit) and refresh this page."
-      >
-        <template #actions>
-          <el-button type="primary" @click="loadMenu">Reload menu</el-button>
+            <div v-if="category.type === 1" class="dish-grid">
+              <article
+                v-for="dish in category.dishes"
+                :key="dish.id"
+                class="dish-card"
+                @click="openDish(dish)"
+              >
+                <FoodThumb :name="dish.name" :seed="dish.id" />
+                <div class="dish-info">
+                  <div class="dish-name">{{ dish.name }}</div>
+                  <div class="dish-desc">{{ dish.description }}</div>
+                  <div class="dish-meta">
+                    <span class="price">{{ money(dish.price) }}</span>
+                    <span v-if="dish.stock <= 0" class="sold-out">Sold out</span>
+                    <span v-else-if="dish.stock <= 5" class="sold-out"
+                      >Only {{ dish.stock }} left</span
+                    >
+                    <button
+                      type="button"
+                      class="add-btn"
+                      :disabled="dish.stock <= 0"
+                      :aria-label="`Add ${dish.name}`"
+                      @click.stop="openDish(dish)"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div v-else class="dish-grid">
+              <article
+                v-for="setmeal in category.setmeals"
+                :key="setmeal.id"
+                class="setmeal-card"
+                @click="openSetmeal(setmeal)"
+              >
+                <FoodThumb :name="setmeal.name" :seed="setmeal.id + 100" />
+                <div class="dish-info">
+                  <div class="dish-name">{{ setmeal.name }}</div>
+                  <div class="dish-desc">{{ setmeal.description }}</div>
+                  <div class="dish-meta">
+                    <span class="price">{{ money(setmeal.price) }}</span>
+                    <span v-if="setmeal.stock <= 0" class="sold-out">Sold out</span>
+                    <button
+                      type="button"
+                      class="add-btn"
+                      :disabled="setmeal.stock <= 0"
+                      :aria-label="`Add ${setmeal.name}`"
+                      @click.stop="openSetmeal(setmeal)"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <EmptyState
+            v-if="!categories.length"
+            class="surface"
+            title="The menu is empty"
+            description="Run the database initialization step (dbinit) and refresh this page."
+          >
+            <template #actions>
+              <el-button type="primary" @click="loadMenu">Reload menu</el-button>
+            </template>
+          </EmptyState>
         </template>
-      </EmptyState>
-    </template>
+      </div>
+
+      <aside class="menu-cart" aria-label="Cart summary">
+        <CartPanel />
+      </aside>
+    </div>
 
     <el-dialog
       v-model="dishDialog.visible"
@@ -201,11 +225,7 @@
           {{ setmealDialog.detail.description }}
         </p>
         <div class="panel-title" style="margin-top: 14px">What's inside</div>
-        <div
-          v-for="item in setmealDialog.detail.dishes"
-          :key="item.dishId"
-          class="item-line"
-        >
+        <div v-for="item in setmealDialog.detail.dishes" :key="item.dishId" class="item-line">
           <FoodThumb :name="item.name" :seed="item.dishId" />
           <div style="flex: 1">
             <div style="font-weight: 700">{{ item.name }}</div>
@@ -242,6 +262,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import CartPanel from '@/components/CartPanel.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
@@ -308,7 +329,9 @@ function itemCount(category) {
 }
 
 function scrollTo(categoryId) {
-  document.getElementById(`cat-${categoryId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document
+    .getElementById(`cat-${categoryId}`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 async function openDish(dish) {

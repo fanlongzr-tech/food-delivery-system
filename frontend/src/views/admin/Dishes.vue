@@ -33,6 +33,40 @@
 
     <PageSkeleton v-if="loading" variant="table" :count="6" />
 
+    <div v-else-if="isMobile" class="stack">
+      <article v-for="dish in dishes" :key="dish.id" class="admin-item-card">
+        <div class="admin-item-head">
+          <strong>{{ dish.name }}</strong>
+          <el-tag size="small" :type="dish.status === 1 ? 'success' : 'info'">
+            {{ dish.status === 1 ? 'On sale' : 'Off sale' }}
+          </el-tag>
+        </div>
+        <div class="admin-item-meta">
+          <span>{{ categoryName(dish.categoryId) }}</span>
+          <span>Stock {{ dish.stock }}</span>
+          <span class="price">{{ money(dish.price) }}</span>
+        </div>
+        <div class="admin-item-actions">
+          <el-switch
+            :model-value="dish.status === 1"
+            @change="(value) => toggleStatus(dish, value)"
+          />
+          <el-button text size="small" @click="openEdit(dish)">Edit</el-button>
+          <el-button text type="danger" size="small" @click="remove(dish)">Delete</el-button>
+        </div>
+      </article>
+      <EmptyState
+        v-if="!dishes.length"
+        class="surface"
+        title="No dishes found"
+        description="Adjust the search filters or create a new dish."
+      >
+        <template #actions>
+          <el-button type="primary" @click="openCreate">New dish</el-button>
+        </template>
+      </EmptyState>
+    </div>
+
     <div v-else class="table-card">
       <el-table :data="dishes" row-key="id" style="width: 100%">
         <template #empty>
@@ -128,8 +162,10 @@ import {
   updateDishStatus
 } from '@/api/admin'
 import { useDebounce } from '@/composables/useDebounce'
+import { useViewport } from '@/composables/useViewport'
 import { money } from '@/utils/format'
 
+const { isMobile } = useViewport()
 const dishes = ref([])
 const categories = ref([])
 const loading = ref(true)
