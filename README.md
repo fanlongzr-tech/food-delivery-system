@@ -4,7 +4,7 @@ Online food delivery demo (Meituan Waimai / HungryPanda style) with a customer o
 merchant back-office. MySQL is the system of record; the backend owns pricing, stock and order
 state; the frontend never sends prices.
 
-> **Status: M0–M3 complete and verified (2026-12-02).** The customer flow
+> **v1.0.0 — M0–M3 complete and verified (2026-12-02).** The customer flow
 > login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone,
 > tablet and desktop. M1 adds three stock strategies, isolation switching, a virtual-thread stress
 > matrix, keyset pagination, full admin CRUD, address management, Q12/Q14/Q15 + EXPLAIN, SSE, unpaid
