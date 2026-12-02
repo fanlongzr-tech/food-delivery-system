@@ -41,8 +41,8 @@
       <div class="panel-title">About this demo</div>
       <p class="admin-note">
         Customer login is simulated for development. The app talks to the Spring Boot backend at
-        <code>/api/user/**</code>; money and stock decisions are made server-side. Address
-        management, search and keyset pagination are scheduled for M1.
+        <code>/api/user/**</code>; money and stock decisions are made server-side. Search, address
+        management, keyset order history, dark mode and the responsive menu are included in v1.0.1.
       </p>
     </div>
 

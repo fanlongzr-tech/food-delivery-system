@@ -10,13 +10,17 @@
   position: sticky;
   top: 0;
   height: 100dvh;
-  background: #231a12;
+  background: #1f1f1f;
   color: #fff;
   display: flex;
   flex-direction: column;
   padding: 22px 16px;
   gap: 22px;
   overflow-y: auto;
+}
+
+html.dark .admin-sidebar {
+  background: #141414;
 }
 
 /* md rail and the optional lg/xl collapse: 64px icon-only sidebar. */
@@ -66,7 +70,8 @@
 }
 
 .admin-brand .brand-mark {
-  background: linear-gradient(135deg, #f59f00, var(--brand));
+  background: var(--brand);
+  color: #1a1a1a;
 }
 
 .admin-brand small {
@@ -109,13 +114,19 @@
 }
 
 .admin-nav-link.active .nav-glyph {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.14);
+  color: #1a1a1a;
 }
 
-.admin-nav-link:hover,
-.admin-nav-link.active {
-  background: rgba(255, 255, 255, 0.1);
+.admin-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
   color: #fff;
+}
+
+.admin-nav-link.active {
+  background: var(--brand);
+  color: #1a1a1a;
+  font-weight: 800;
 }
 
 .admin-sidebar-foot {
@@ -204,16 +215,16 @@
 
 .admin-mobile-banner {
   padding: 9px 16px;
-  background: var(--brand-soft);
-  color: var(--brand-dark);
+  background: var(--brand);
+  color: #1a1a1a;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   border-bottom: 1px solid var(--line);
 }
 
 .admin-nav-drawer .el-drawer__body {
   padding: 0;
-  background: #231a12;
+  background: #1f1f1f;
 }
 
 .admin-nav-drawer .admin-sidebar {
@@ -264,14 +275,14 @@
 }
 
 .stat-card.accent {
-  background: linear-gradient(135deg, #2b1a0e, #6b3a12);
+  background: linear-gradient(135deg, #ffe45c, var(--brand));
   border-color: transparent;
-  color: #fff;
+  color: #1a1a1a;
 }
 
 .stat-card.accent .stat-label,
 .stat-card.accent .stat-note {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(26, 26, 26, 0.62);
 }
 
 .board-toolbar {
@@ -476,4 +487,22 @@
   .admin-toolbar {
     gap: 8px;
   }
+}
+
+/* ---------- Meituan merchant tables ---------- */
+.admin-content .el-table {
+  --el-table-header-bg-color: #fafafa;
+  --el-table-header-text-color: #666666;
+  --el-table-row-hover-bg-color: #fffbe6;
+  --el-table-border-color: var(--line);
+}
+
+html.dark .admin-content .el-table {
+  --el-table-header-bg-color: #262626;
+  --el-table-header-text-color: #bbbbbb;
+  --el-table-row-hover-bg-color: #332f00;
+}
+
+.admin-content .el-table th.el-table__cell {
+  font-weight: 700;
 }

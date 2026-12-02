@@ -1,5 +1,5 @@
 <template>
-  <el-tag :type="meta.type" effect="light" round size="small">{{ meta.label }}</el-tag>
+  <span class="status-pill" :class="`status-${meta.type}`">{{ meta.label }}</span>
 </template>
 
 <script setup>

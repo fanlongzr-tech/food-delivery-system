@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page page-narrow">
     <div class="section-title">
       <div>
         <div class="eyebrow">History</div>
@@ -43,8 +43,8 @@
           @click="router.push(`/orders/${order.id}`)"
         >
           <div class="order-head">
-            <div>
-              <div style="font-weight: 800">{{ order.number }}</div>
+            <div style="min-width: 0">
+              <div class="order-number">{{ order.number }}</div>
               <div class="muted" style="font-size: 12px; margin-top: 2px">
                 {{ formatTime(order.orderTime) }}
               </div>

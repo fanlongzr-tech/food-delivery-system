@@ -1,47 +1,49 @@
 <template>
   <div class="page">
-    <section class="home-hero">
-      <div class="hero-copy">
-        <div class="eyebrow">Hong Kong · delivered fresh</div>
-        <h1>Kowloon comfort food,<br />at your door.</h1>
-        <p>
-          Sichuan classics, noodles and combo meals from a single kitchen. Stock and prices are
-          checked by the server at checkout, so what you see is what you get.
-        </p>
-        <div class="hero-tags">
-          <span class="hero-tag">Atomic stock deduction</span>
-          <span class="hero-tag">Idempotent checkout</span>
-          <span class="hero-tag">Live order status</span>
+    <section class="shop-card">
+      <div class="shop-logo">KB</div>
+      <div class="shop-main">
+        <div class="shop-title-row">
+          <h1>Kowloon Bites</h1>
+          <span class="shop-open">Open</span>
+        </div>
+        <div class="shop-meta">
+          <span class="shop-rating">★ 4.8</span>
+          <span>1.2k+ sold</span>
+          <span>30 min</span>
+          <span>Min. ¥20</span>
+        </div>
+        <div class="shop-promos">
+          <span class="shop-promo">¥5 off ¥30</span>
+          <span class="shop-promo">Free delivery over ¥50</span>
+          <span class="shop-promo">New customer deal</span>
         </div>
       </div>
-      <div class="hero-card">
-        <h3>Today at Kowloon Bites</h3>
-        <p>One kitchen, one menu, prepared to order. Combos include a main and a drink.</p>
-        <div class="hero-stats">
-          <div class="hero-stat">
-            <strong>{{ dishCount }}</strong>
-            <span>dishes live</span>
-          </div>
-          <div class="hero-stat">
-            <strong>{{ setmealCount }}</strong>
-            <span>combos</span>
-          </div>
-          <div class="hero-stat">
-            <strong>{{ categories.length }}</strong>
-            <span>menu sections</span>
-          </div>
+      <div class="shop-counts">
+        <div>
+          <strong>{{ dishCount }}</strong
+          ><span>dishes</span>
+        </div>
+        <div>
+          <strong>{{ setmealCount }}</strong
+          ><span>combos</span>
+        </div>
+        <div>
+          <strong>{{ categories.length }}</strong
+          ><span>sections</span>
         </div>
       </div>
     </section>
 
     <div class="menu-layout">
       <aside v-if="categories.length" class="menu-sidebar" aria-label="Menu sections">
-        <div class="menu-sidebar-title">Sections</div>
+        <div class="menu-sidebar-title">Menu</div>
         <button
           v-for="category in categories"
           :key="category.id"
           type="button"
           class="menu-side-link"
+          :class="{ active: activeCategory === category.id }"
           @click="scrollTo(category.id)"
         >
           <span class="menu-side-name">{{ category.name }}</span>
@@ -56,9 +58,11 @@
             :key="category.id"
             type="button"
             class="category-chip"
+            :class="{ active: activeCategory === category.id }"
             @click="scrollTo(category.id)"
           >
-            {{ category.name }}
+            <span class="chip-dot">{{ category.name.slice(0, 1) }}</span>
+            <span>{{ category.name }}</span>
           </button>
         </div>
 
@@ -260,7 +264,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import CartPanel from '@/components/CartPanel.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -273,6 +277,8 @@ import { money, parseFlavorOptions } from '@/utils/format'
 const cart = useCartStore()
 const menu = ref({ categories: [] })
 const loading = ref(true)
+const activeCategory = ref(null)
+let sectionObserver = null
 
 const categories = computed(() => menu.value.categories || [])
 const dishCount = computed(() =>
@@ -310,7 +316,33 @@ const setmealDialogTotal = computed(() => {
   return Number(setmealDialog.detail.price) * setmealDialog.quantity
 })
 
+watch(categories, async (list) => {
+  await nextTick()
+  sectionObserver?.disconnect()
+  activeCategory.value = list[0]?.id ?? null
+  if (!list.length) return
+  sectionObserver = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+      if (visible[0]) {
+        activeCategory.value = Number(visible[0].target.id.replace('cat-', ''))
+      }
+    },
+    { rootMargin: '-90px 0px -55% 0px', threshold: 0 }
+  )
+  for (const category of list) {
+    const section = document.getElementById(`cat-${category.id}`)
+    if (section) sectionObserver.observe(section)
+  }
+})
+
 onMounted(loadMenu)
+
+onUnmounted(() => {
+  sectionObserver?.disconnect()
+})
 
 async function loadMenu() {
   loading.value = true

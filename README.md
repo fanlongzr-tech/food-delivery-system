@@ -12,7 +12,9 @@ state; the frontend never sends prices.
 > search, optimistic updates, a status timeline, ECharts, ESLint/Prettier/Vitest, route-level code
 > splitting and system dark mode. M3 adds the five-tier breakpoint system: phone tabs → tablet
 > two-column with a cart drawer → desktop three columns, plus the merchant drawer / 64px rail /
-> 220px sidebar forms and touch-detail tuning.
+> 220px sidebar forms and touch-detail tuning. The UI now uses a Meituan-inspired yellow/black
+> theme across both apps (post-v1.0.1 visual pass): yellow header, white cards, red prices, a
+> floating cart on phones and a black merchant sidebar with yellow active states.
 
 ## 1. Architecture
 
@@ -354,6 +356,10 @@ order history with keyset infinite scrolling and Q12 stats, receipt with pay/can
 address book (create / edit / default / delete). Merchant console: login, dashboard, SSE order board,
 sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
 
+- Visual system (Meituan-inspired): yellow `#FFD100` header and primary buttons with black text,
+  white rounded cards on a light grey canvas, red prices, soft status pills, and a black floating
+  cart bar on phones. Dark mode maps the same tokens to charcoal surfaces with yellow accents.
+
 - Axios attaches the bearer token and normalizes errors; 401 clears the session.
 - Amounts are rendered from backend values; the only client-side sum is the fixed ¥2.00 packaging fee
   preview at checkout, and the server recalculates the final amount.
@@ -373,7 +379,8 @@ sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
   set headers, so the admin JWT is passed as a query parameter on that one endpoint.
 - Responsive structure (§10, M3), five breakpoints `xs < 640 / sm 640–767 / md 768–1023 /
   lg 1024–1279 / xl ≥ 1280`:
-  - Customer phone: horizontal chip rail, 1 column (2 at ≥640), bottom tabs, `/cart` page.
+  - Customer phone: horizontal chip rail, 1 column (2 at ≥640), a 3-tab bar (Home / Orders /
+    Account) and a floating black cart bar with total and Checkout.
   - Customer tablet: 160px category sidebar + 2-column menu; the header Cart button opens a 380px
     right-hand drawer instead of the tab bar.
   - Customer desktop: 200px categories + 3-column vertical cards + 320px sticky cart panel.
@@ -434,6 +441,7 @@ On macOS/Linux use `npm run <script>` with the same names.
 | M3 interactions | tablet header opens the cart drawer; desktop sidebar collapses to 64px and back |
 | M3 touch | 44px buttons/tabs, 16px inputs; landscape 844×390 has no overflow |
 | M3 dark | customer and admin at 390/1024px in dark mode, no overflow |
+| UI redesign | Meituan-style yellow/black theme on every customer and merchant page; shop header, category rail/sidebar, floating cart, 3-tab bar and yellow merchant rail; screenshots at 375/390/768/1024/1440px plus dark mode, no overflow |
 
 ## 12. Repository layout
 
@@ -491,6 +499,12 @@ Done in M3:
 - Touch targets, iOS input zoom prevention, safe-area padding and `hover: none` behaviour.
 - Device-matrix verification from 375px to 1920px plus landscape rotation, with zero horizontal
   overflow and zero console errors.
+
+UI pass (post-v1.0.1):
+
+- Meituan-inspired yellow/black visual system across all customer and merchant pages, including the
+  shop header, category rail/sidebar, floating cart, 3-tab bar, status pills and dark-mode palette.
+  No API or schema changes.
 
 Not implemented (optional): setmeal linkage deduction and the deliberate deadlock demo from M1, plus
 vue-i18n and a manual dark-mode switch from M2.

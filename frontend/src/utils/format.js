@@ -9,7 +9,7 @@ export const STATUS = {
   3: { label: 'Preparing', type: 'primary', short: 'Preparing' },
   4: { label: 'Delivering', type: 'info', short: 'Delivering' },
   5: { label: 'Completed', type: 'success', short: 'Completed' },
-  6: { label: 'Cancelled', type: 'info', short: 'Cancelled' }
+  6: { label: 'Cancelled', type: 'muted', short: 'Cancelled' }
 }
 
 export function statusMeta(status) {
@@ -26,7 +26,10 @@ export function parseFlavorOptions(raw) {
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
   } catch {
-    return String(raw || '').split(',').map((item) => item.trim()).filter(Boolean)
+    return String(raw || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
   }
 }
 
