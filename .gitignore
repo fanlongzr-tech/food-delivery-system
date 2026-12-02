@@ -17,6 +17,9 @@ data/
 .tmp/
 .run/
 
+# Part A SQL scripts stay local; the public repository does not include them.
+sql/
+
 # IDE / OS
 .idea/
 .vscode/

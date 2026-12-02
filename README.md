@@ -30,7 +30,8 @@ flowchart LR
 
 Design rules used throughout:
 
-1. Every endpoint maps to a query in `sql/02_views_and_queries.sql` (Q1–Q15b).
+1. Every endpoint maps to a named query from the database design (Q1–Q15b). The Part A SQL scripts
+   are intentionally not committed to this public repository.
 2. Money and stock are calculated on the server; the cart price is display-only.
 3. State changes use conditional updates (`WHERE id = ? AND status = ?`) and affected-row counts.
 4. Stock is deducted with a single atomic statement:
@@ -57,6 +58,9 @@ Design rules used throughout:
 - Chrome/Edge/Firefox for the UI
 
 ## 4. One-click start
+
+> The public repository does not include the Part A SQL scripts. Place them in `sql/` before the
+> first run (see §6); otherwise `dbinit` stops with a missing-script error.
 
 ### Windows
 
@@ -130,11 +134,15 @@ URLs:
 
 ## 6. Database lifecycle
 
-`sql/` is owned by Part A and is the single source of truth; the backend never modifies it.
+The Part A SQL scripts are intentionally **not committed** to this public repository. For local
+development, place the three scripts in `sql/` before the first start (the folder is gitignored):
 
-- `sql/01_schema.sql` — creates `food_delivery_db`, 12 tables, indexes and constraints.
-- `sql/03_seed_small.sql` — seed data (run **before** `02`).
-- `sql/02_views_and_queries.sql` — 3 views, Q1–Q15b, and the `daily_sales_summary` ETL at the end.
+- `01_schema.sql` — creates `food_delivery_db`, 12 tables, indexes and constraints.
+- `03_seed_small.sql` — seed data (run **before** `02`).
+- `02_views_and_queries.sql` — 3 views, Q1–Q15b, and the `daily_sales_summary` ETL at the end.
+
+Team members can obtain the scripts from Part A. The backend never modifies them. A fresh clone
+without `sql/` cannot initialize the database; `dbinit` stops with a clear missing-script error.
 
 `dbinit` runs `01 → 03 → 02` through Spring's `ResourceDatabasePopulator`, so the `mysql` CLI is not
 required. Safety rules:
@@ -289,7 +297,7 @@ food-delivery-system/
 │   └── src/main/resources/application*.yml
 ├── frontend/                    # Vue 3 + Vite
 │   └── src/{api,components,composables,layouts,router,stores,styles,utils,views}
-├── sql/                         # Part A: schema, seed, views/queries/ETL
+├── sql/                         # local-only Part A scripts (gitignored, not in public repo)
 ├── docs/                        # Part A/C/D documents
 └── results/, data/              # Part B outputs (gitignored)
 ```
