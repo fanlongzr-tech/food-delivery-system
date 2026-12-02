@@ -60,7 +60,7 @@ Design rules used throughout:
 ## 3. Requirements
 
 - JDK 21 (`JAVA_HOME` set)
-- Node.js 22+ and npm
+- Node.js 22.12+ (tested on 22.23.5; Vite 8 also accepts 20.19+) and npm
 - MySQL 8.x listening on `127.0.0.1:3306`
 - Windows: use `npm.cmd` (PowerShell execution policy blocks `npm.ps1`)
 - Chrome/Edge/Firefox for the UI
@@ -119,8 +119,9 @@ URLs:
 
 | What | URL |
 | :--- | :--- |
-| Customer app | <http://localhost:5173> |
-| Merchant console | <http://localhost:5173/admin/login> |
+| Customer app (dev) | <http://localhost:5173> |
+| Merchant console (dev) | <http://localhost:5173/admin/login> |
+| Production mode (`--prod`) | <http://localhost:8080> (built SPA + API + Swagger) |
 | Swagger UI | <http://localhost:8080/swagger-ui.html> |
 | Health | <http://localhost:8080/actuator/health> |
 
@@ -131,7 +132,7 @@ URLs:
 | Variable | Default | Notes |
 | :--- | :--- | :--- |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `127.0.0.1` / `3306` / `food_delivery_db` | |
-| `DB_USER` / `DB_PASSWORD` | `root` / empty | password only in `.env` |
+| `DB_USER` / `DB_PASSWORD` | `root` / empty | `.env` only; replace the `change-me` placeholder from `.env.example` |
 | `DB_POOL_SIZE` | `20` | Hikari maximum pool size; also a stress-matrix independent variable |
 | `SERVER_PORT` | `8080` | backend port; Vite proxies `/api` here |
 | `JWT_SECRET` | empty | **required**, at least 32 bytes |
@@ -159,7 +160,8 @@ without `sql/` cannot initialize the database; `dbinit` stops with a clear missi
 `dbinit` runs `01 → 03 → 02` through Spring's `ResourceDatabasePopulator`, so the `mysql` CLI is not
 required. Safety rules:
 
-1. `dbinit` refuses a non-empty database unless `--reset` is passed.
+1. `dbinit` refuses a non-empty database unless `--app.dbinit.force=true` is passed. The start
+   scripts' `--reset` flag does this after asking for `Y`.
 2. `--reset` asks for `Y` before dropping anything.
 3. Normal startup checks `information_schema` for all 12 tables and exits with a clear message if the
    database is empty or partially initialized.
@@ -179,7 +181,7 @@ Customer login is intentionally simulated for development. The production replac
 instead of accepting a phone number. Seeded employee passwords are MD5; the first successful login
 upgrades them to BCrypt, and employees created from the console are written as BCrypt.
 
-## 8. API (M0 + M1)
+## 8. API (v1.0.0)
 
 All responses use `{ "code": 0, "message": "ok", "data": ... }` and carry an `X-Request-Id` header.
 Customer endpoints require a `USER` token; merchant endpoints require an `ADMIN` token
@@ -233,11 +235,11 @@ Customer endpoints require a `USER` token; merchant endpoints require an `ADMIN`
 | GET | `/api/admin/sales/dish/{dishId}` | Q14 | lifetime units + revenue |
 | GET | `/api/admin/sales/daily?source=live\|preagg&from=&to=` | Q15a/b | live JOIN vs pre-aggregated |
 | GET | `/api/admin/sales/explain?query=q12\|q14\|q15a\|q15b` | EXPLAIN | query plan rows |
-| GET/POST/PUT/DELETE | `/api/admin/categories` | Q1 | category CRUD |
-| GET/POST/PUT/DELETE | `/api/admin/dishes` | Q2/Q3 | dish CRUD + prefix search |
+| GET/POST/PUT/DELETE | `/api/admin/categories[/{id}]` | Q1 | category CRUD |
+| GET/POST/PUT/DELETE | `/api/admin/dishes[/{id}]` | Q2/Q3 | dish CRUD + prefix search |
 | GET | `/api/admin/dishes/{id}/setmeals` | Q6 | active combos referencing a dish |
-| GET/POST/PUT/DELETE | `/api/admin/setmeals` | Q5 | setmeal + composition CRUD |
-| GET/POST/PUT/DELETE | `/api/admin/employees` | — | employee CRUD, BCrypt passwords |
+| GET/POST/PUT/DELETE | `/api/admin/setmeals[/{id}]` | Q5 | setmeal + composition CRUD |
+| GET/POST/PUT/DELETE | `/api/admin/employees[/{id}]` | — | employee CRUD, BCrypt passwords |
 | GET | `/api/admin/users?phone=` | Q7 | exact phone lookup |
 
 ### Error codes
@@ -257,9 +259,9 @@ Customer endpoints require a `USER` token; merchant endpoints require an `ADMIN`
 
 ## 9. Checkout, strategies, isolation and stress
 
-M1 supports three stock strategies. The strategy and isolation can be fixed in `.env`, or overridden
-per request with `X-Stock-Strategy` / `X-Isolation-Level` when `EXPERIMENTS_ENABLED=true` (the dev
-profile enables it; production ignores the headers).
+Checkout supports three stock strategies. The strategy and isolation can be fixed in `.env`, or
+overridden per request with `X-Stock-Strategy` / `X-Isolation-Level` when `EXPERIMENTS_ENABLED=true`
+(the dev profile enables it; production ignores the headers).
 
 | Strategy | SQL behaviour | Role |
 | :--- | :--- | :--- |
@@ -267,8 +269,9 @@ profile enables it; production ignores the headers).
 | `atomic` | `UPDATE … SET stock = stock - n WHERE id = ? AND stock >= n` | production default |
 | `pessimistic` | `SELECT … FOR UPDATE`, check, then relative `UPDATE` | teaching / complex rules |
 
-Rows are locked in a deterministic order (user → dish id → setmeal id) for every strategy. A checkout
-is one `TransactionTemplate` execution:
+Lines are processed in a deterministic order (user → dish id → setmeal id). `atomic` and
+`pessimistic` lock rows in that order; `naive` intentionally skips locking to demonstrate lost
+updates. A checkout is one `TransactionTemplate` execution:
 
 1. `SELECT … FROM user WHERE id = ? FOR UPDATE` — serializes checkouts for the same customer.
 2. Look up `orders.number` from `Idempotency-Key`; if it already exists for this customer, return the
@@ -288,19 +291,32 @@ stock once via the same conditional-status gate.
 
 The stress tool is a separate `stress` profile process. It creates N distinct `stress_` customers,
 resets stock to S=10, fires N concurrent checkouts with virtual threads, verifies stock/order counts,
-writes a per-run CSV, appends to `results/stress_summary.csv`, and cleans up. Full N=200 rows:
+writes a per-run CSV, appends to `results/stress_summary.csv`, and cleans up. Full matrix
+(S=10, N=20/100/200):
 
 | Strategy | Isolation | N | Success | Failed 422 | Final stock | Sold | Oversold | Invariant | p50 | p95 |
 | :--- | :--- | --: | --: | --: | --: | --: | --: | :--- | --: | --: |
+| naive | REPEATABLE_READ | 20 | 20 | 0 | 8 | 20 | 10 | false | 141 ms | 168 ms |
+| naive | REPEATABLE_READ | 100 | 100 | 0 | 4 | 100 | 90 | false | 304 ms | 449 ms |
 | naive | REPEATABLE_READ | 200 | 185 | 15 | 0 | 185 | 175 | false | 520 ms | 797 ms |
+| naive | READ_COMMITTED | 20 | 20 | 0 | 8 | 20 | 10 | false | 138 ms | 161 ms |
+| naive | READ_COMMITTED | 100 | 100 | 0 | 4 | 100 | 90 | false | 295 ms | 426 ms |
 | naive | READ_COMMITTED | 200 | 188 | 12 | 0 | 188 | 178 | false | 406 ms | 663 ms |
+| atomic | REPEATABLE_READ | 20 | 10 | 10 | 0 | 10 | 0 | true | 124 ms | 125 ms |
+| atomic | REPEATABLE_READ | 100 | 10 | 90 | 0 | 10 | 0 | true | 239 ms | 326 ms |
 | atomic | REPEATABLE_READ | 200 | 10 | 190 | 0 | 10 | 0 | true | 467 ms | 536 ms |
+| atomic | READ_COMMITTED | 20 | 10 | 10 | 0 | 10 | 0 | true | 120 ms | 127 ms |
+| atomic | READ_COMMITTED | 100 | 10 | 90 | 0 | 10 | 0 | true | 267 ms | 323 ms |
 | atomic | READ_COMMITTED | 200 | 10 | 190 | 0 | 10 | 0 | true | 532 ms | 596 ms |
+| pessimistic | REPEATABLE_READ | 20 | 10 | 10 | 0 | 10 | 0 | true | 129 ms | 139 ms |
+| pessimistic | REPEATABLE_READ | 100 | 10 | 90 | 0 | 10 | 0 | true | 233 ms | 296 ms |
 | pessimistic | REPEATABLE_READ | 200 | 10 | 190 | 0 | 10 | 0 | true | 369 ms | 432 ms |
+| pessimistic | READ_COMMITTED | 20 | 10 | 10 | 0 | 10 | 0 | true | 133 ms | 145 ms |
+| pessimistic | READ_COMMITTED | 100 | 10 | 90 | 0 | 10 | 0 | true | 163 ms | 216 ms |
 | pessimistic | READ_COMMITTED | 200 | 10 | 190 | 0 | 10 | 0 | true | 564 ms | 625 ms |
 
-The full 18-row matrix (N = 20/100/200) is in `results/stress_summary.csv`; per-request latencies are
-in `results/stress_<strategy>_<isolation>_N<n>_<timestamp>.csv`. `results/` is gitignored.
+Per-request latencies are written to `results/stress_<strategy>_<isolation>_N<n>_<timestamp>.csv`
+locally; `results/` is gitignored, so the table above is the public copy of the run.
 
 ```bash
 # terminal 1: service with experiments enabled (dev profile does this)
@@ -345,12 +361,13 @@ sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
   route chunks, so ECharts and the admin screens never enter the customer first-load bundle.
 - M2 UX: shared `PageSkeleton` (cards / list / table / detail) and `EmptyState` components, debounced
   dish and phone search, optimistic cart quantity/removal and dish on/off-sale toggles with rollback,
-  `el-steps` order timeline, cancel/reject reason prompts, and lazy images in `FoodThumb` when a URL
-  is available (seed rows use deterministic colour placeholders).
+  `el-steps` order timeline, cancel/reject reason prompts, and lazy `src` images in `FoodThumb` with
+  a colour fallback (the current seed rows have no image files).
 - Dashboard and Sales use ECharts (tree-shaken `echarts/core`); charts re-render on resize and when
   the OS colour scheme changes.
 - Theme follows `prefers-color-scheme`; `useSystemTheme` toggles Element Plus dark tokens on `<html>`
-  before first paint. No manual switch and no vue-i18n in this milestone (both optional in §12).
+  before first paint. No manual switch and no vue-i18n in this release (both optional in the design
+  document).
 - The order board uses `EventSource('/api/admin/orders/stream?token=…')`; the backend publishes
   `orders-changed` after checkout, payment, cancellation and merchant transitions. EventSource cannot
   set headers, so the admin JWT is passed as a query parameter on that one endpoint.
@@ -375,20 +392,22 @@ cd frontend
 npm.cmd run dev          :: Vite on 5173 with /api proxy
 npm.cmd run build        :: production bundle in dist/
 npm.cmd run lint         :: ESLint flat config
-npm.cmd run test         :: Vitest unit tests (format + debounce)
+npm.cmd run test         :: Vitest unit tests (format, debounce, breakpoints)
 npm.cmd run format       :: Prettier write
 ```
+
+On macOS/Linux use `npm run <script>` with the same names.
 
 ## 11. Verification (actually run on 2026-12-02)
 
 | Check | Result |
 | :--- | :--- |
-| `backend/mvnw.cmd test` | passes (JUnit) |
-| `frontend/npm.cmd run build` | succeeds (`dist/`) |
+| `mvnw.cmd test` (backend) | passes (JUnit) |
+| `npm.cmd run build` (frontend) | succeeds (`dist/`) |
 | `dbinit` on non-empty DB | refuses with exit code 2 and a clear message |
-| `dbinit --force` | creates 12 tables + 3 views + seed data |
+| `dbinit` with `--app.dbinit.force=true` | creates 12 tables + 3 views + seed data |
 | Login / menu / cart / address | verified through the Vite proxy |
-| Checkout | stock 120 → 119 and 200 → 198; amount 68.00; cart cleared |
+| M0 checkout | stock 120 → 119 and 200 → 198; amount 68.00; cart cleared |
 | Same `Idempotency-Key` retry | returns the same order, no second deduction |
 | Insufficient stock | 42201 `details: [{type:dish,id:2,name:"Mapo Tofu",requested:2,stock:1}]`, no order persisted, cart retained |
 | Off-sale item | 42202 details, no stock change |
@@ -402,10 +421,10 @@ npm.cmd run format       :: Prettier write
 | 11.2 concurrency | 8 JUnit scenarios pass (both isolation levels) |
 | Stress matrix | 18 runs; atomic/pessimistic invariant true, naive oversold |
 | SSE | board updates from checkout/pay events without polling |
-| Browser walkthrough | customer address/orders + admin CRUD, sales EXPLAIN and SSE board at 390px/1280px |
-| M2 lint | `npm.cmd run lint` passes for `src/` and `tests/` |
-| M2 unit tests | `npm.cmd run test`: 15 tests pass (money/time/status/flavor/initials + debounce) |
-| M2 build | route chunks emitted per page; ECharts isolated in `SalesBarChart` chunk |
+| M0–M2 walkthroughs | customer/admin flows, sales EXPLAIN and SSE board at 390px and 1280px; M3 matrix below |
+| Frontend lint | `npm.cmd run lint` passes for `src/` and `tests/` |
+| Frontend unit tests | `npm.cmd run test`: 16 tests in 3 files (format, debounce, breakpoint boundaries) |
+| Frontend build | route chunks emitted per page; ECharts isolated in `SalesBarChart` chunk |
 | M2 UI walkthrough | skeleton components wired into every list; debounced search filters without pressing Search; cart stepper updates optimistically; cancelled order shows `el-steps` timeline; empty state rendered for a no-match dish search |
 | M2 charts | Dashboard top-dish bar chart and Sales bar chart render from live data |
 | M2 dark mode | emulated `prefers-color-scheme: dark`; customer and admin screens switch tokens, chart colours and tables |
@@ -434,8 +453,8 @@ food-delivery-system/
 │   ├── tests/                   # Vitest unit tests
 │   └── src/{api,components,composables,layouts,router,stores,styles,utils,views}
 ├── sql/                         # local-only Part A scripts (gitignored, not in public repo)
-├── docs/                        # Part A/C/D documents
-└── results/, data/              # Part B outputs (gitignored)
+├── docs/                        # Part C design + report section 4 draft (Part A SQL is local-only)
+└── results/ (local CSVs), data/ # generated outputs, gitignored
 ```
 
 ## 13. Scope: M0–M3 complete
@@ -486,10 +505,11 @@ vue-i18n and a manual dark-mode switch from M2.
 | 8080 or 5173 in use | run `stop.bat` / `stop.sh`, or change `SERVER_PORT` |
 | `Access denied` | check `DB_USER` / `DB_PASSWORD` in `.env` |
 | Empty menu | run `dbinit` and make sure `03_seed_small.sql` ran |
+| `01_schema.sql not found` during `dbinit` | copy the three Part A scripts into `sql/` (see §6); they are not in the public clone |
 | “database is not empty, refusing to initialize” | protection: use `start.bat --reset` only when the data can be discarded |
 | “partially initialized, missing tables” | reset after confirming, or ask Part A to restore the schema manually |
 | `Duplicate entry` during init | ran `03` twice; reset from `01` |
-| Vite dev server crashes with a bulk-delete guard | remove/rename `frontend/node_modules/.vite` and restart; this is a host sandbox restriction, not an app error |
+| Vite fails while optimizing dependencies | remove/rename `frontend/node_modules/.vite` and restart; common on restricted filesystems, not an app error |
 | Checkout returns 42201 | the response `data.details` names the dish/combo, requested quantity and remaining stock |
 | Order board does not update | confirm the page shows “Live updates (SSE)”; check the admin JWT query token and that Vite is proxying `/api` |
 | Stress run returns 401/40000 | start the service with the `dev` profile (experiments enabled); `naive` requires `EXPERIMENTS_ENABLED=true` |
