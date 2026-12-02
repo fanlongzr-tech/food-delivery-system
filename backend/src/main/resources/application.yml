@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: food-delivery
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:food_delivery_db}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 5000
+  jackson:
+    default-property-inclusion: non_null
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+app:
+  server:
+    port: ${SERVER_PORT:8080}
+  jwt-secret: ${JWT_SECRET:}
+  jwt-ttl-days: ${JWT_TTL_DAYS:7}
+  checkout:
+    strategy: ${CHECKOUT_STRATEGY:atomic}
+    isolation: ${CHECKOUT_ISOLATION:DEFAULT}
+  dbinit:
+    sql-dir: ${DB_SQL_DIR:../sql}
+    force: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

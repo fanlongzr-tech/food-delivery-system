@@ -1,0 +1,27 @@
+# dependencies and build output
+node_modules/
+target/
+dist/
+
+# local configuration and secrets
+.env
+.db-initialized
+
+# generated frontend build copied into the Spring Boot jar
+backend/src/main/resources/static/
+
+# experiment output and generated datasets
+results/*.csv
+data/
+*.log
+.tmp/
+.run/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# archives are not part of the repository
+*.rar

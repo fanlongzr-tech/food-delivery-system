@@ -1,0 +1,3 @@
+logging:
+  level:
+    com.dsc5003.fooddelivery.mapper: DEBUG

@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bat eol=crlf
+*.cmd eol=crlf
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.gif -text
