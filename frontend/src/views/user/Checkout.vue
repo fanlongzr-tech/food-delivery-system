@@ -8,15 +8,18 @@
       <el-button text @click="router.push('/cart')">Back to cart</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="7" animated />
+    <PageSkeleton v-if="loading" variant="detail" />
 
-    <div v-else-if="!cart.items.length" class="surface empty-state">
-      <h3>Your cart is empty</h3>
-      <p>Add a dish before checking out.</p>
-      <el-button type="primary" style="margin-top: 16px" @click="router.push('/')">
-        Browse the menu
-      </el-button>
-    </div>
+    <EmptyState
+      v-else-if="!cart.items.length"
+      class="surface"
+      title="Your cart is empty"
+      description="Add a dish before checking out."
+    >
+      <template #actions>
+        <el-button type="primary" @click="router.push('/')">Browse the menu</el-button>
+      </template>
+    </EmptyState>
 
     <div v-else class="checkout-grid">
       <div>
@@ -48,10 +51,15 @@
               <el-radio :model-value="addressId" :value="address.id" />
             </div>
           </div>
-          <div v-else class="empty-state" style="padding: 24px">
-            <h3>No delivery address</h3>
-            <p>Address management arrives in M1; seed users already have one.</p>
-          </div>
+          <EmptyState
+            v-else
+            title="No delivery address"
+            description="Add an address before placing the order."
+          >
+            <template #actions>
+              <el-button type="primary" @click="router.push('/address')">Add address</el-button>
+            </template>
+          </EmptyState>
         </div>
 
         <div class="panel">
@@ -143,7 +151,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import { checkout, getAddresses, getCart } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { money, uuid } from '@/utils/format'

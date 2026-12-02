@@ -14,7 +14,8 @@
         placeholder="Search by name prefix (Q3)"
         clearable
         style="width: 240px"
-        @keyup.enter="load"
+        @input="runSearch"
+        @keyup.enter="searchNow"
       />
       <el-select v-model="categoryId" placeholder="All categories" clearable style="width: 190px">
         <el-option
@@ -24,16 +25,26 @@
           :value="category.id"
         />
       </el-select>
-      <el-button @click="load">Search</el-button>
+      <el-button @click="searchNow">Search</el-button>
       <el-button text @click="resetFilters">Reset</el-button>
       <span class="spacer"></span>
       <el-button text :loading="loading" @click="load">Refresh</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <PageSkeleton v-if="loading" variant="table" :count="6" />
 
     <div v-else class="table-card">
       <el-table :data="dishes" row-key="id" style="width: 100%">
+        <template #empty>
+          <EmptyState
+            title="No dishes found"
+            description="Adjust the search filters or create a new dish."
+          >
+            <template #actions>
+              <el-button type="primary" @click="openCreate">New dish</el-button>
+            </template>
+          </EmptyState>
+        </template>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="Dish" min-width="170" />
         <el-table-column label="Category" width="160">
@@ -103,8 +114,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createDish,
   deleteDish,
@@ -114,6 +127,7 @@ import {
   updateDish,
   updateDishStatus
 } from '@/api/admin'
+import { useDebounce } from '@/composables/useDebounce'
 import { money } from '@/utils/format'
 
 const dishes = ref([])
@@ -128,10 +142,18 @@ const form = reactive({
 })
 
 const categoryMap = computed(() => new Map(categories.value.map((item) => [item.id, item.name])))
+const runSearch = useDebounce(load, 320)
+
+watch(categoryId, () => load())
 
 onMounted(async () => {
   await Promise.all([loadCategories(), load()])
 })
+
+function searchNow() {
+  runSearch.cancel()
+  load()
+}
 
 async function loadCategories() {
   try {
@@ -156,9 +178,11 @@ async function load() {
 }
 
 function resetFilters() {
+  runSearch.cancel()
+  const hadCategory = categoryId.value !== null
   keyword.value = ''
   categoryId.value = null
-  load()
+  if (!hadCategory) load()
 }
 
 function categoryName(id) {
@@ -218,6 +242,7 @@ async function save() {
 
 async function toggleStatus(row, enabled) {
   const next = enabled ? 1 : 0
+  if (next === row.status) return
   if (next === 0) {
     try {
       const references = await getDishSetmeals(row.id)
@@ -229,17 +254,17 @@ async function toggleStatus(row, enabled) {
         )
       }
     } catch {
-      await load()
       return
     }
   }
+  // Optimistic: flip the switch immediately, roll back if the server rejects.
+  const previous = row.status
+  row.status = next
   try {
     await updateDishStatus(row.id, next)
     ElMessage.success(next === 1 ? 'Dish is on sale' : 'Dish is off sale')
   } catch {
-    // Interceptor shows the message.
-  } finally {
-    await load()
+    row.status = previous
   }
 }
 

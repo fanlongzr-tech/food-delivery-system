@@ -4,11 +4,13 @@ Online food delivery demo (Meituan Waimai / HungryPanda style) with a customer o
 merchant back-office. MySQL is the system of record; the backend owns pricing, stock and order
 state; the frontend never sends prices.
 
-> **Status: M0 + M1 complete and verified (2026-12-02).** The customer flow
+> **Status: M0 + M1 + M2 complete and verified (2026-12-02).** The customer flow
 > login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone and
 > desktop viewports. M1 adds three stock strategies, isolation switching, a virtual-thread stress
 > matrix, keyset pagination, full admin CRUD, address management, Q12/Q14/Q15 + EXPLAIN, SSE, unpaid
-> timeout cancellation, deadlock retry and BCrypt upgrade. M2/M3 polish and multi-device work remain.
+> timeout cancellation, deadlock retry and BCrypt upgrade. M2 adds skeleton/empty states, debounced
+> search, optimistic updates, a status timeline, ECharts, ESLint/Prettier/Vitest, route-level code
+> splitting and system dark mode. M3 (five-breakpoint device matching) remains.
 
 ## 1. Architecture
 
@@ -48,7 +50,8 @@ Design rules used throughout:
 | API docs | springdoc-openapi 2.8.17 / Swagger UI |
 | Concurrency lab | naive / atomic / pessimistic strategies, per-request isolation override, virtual-thread stress profile |
 | Realtime | Server-Sent Events (SSE) for the merchant order board |
-| Frontend | Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Element Plus 2.14, Axios |
+| Frontend | Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Element Plus 2.14, Axios, ECharts 6 |
+| Frontend tooling | ESLint 10 (flat config), Prettier 3, Vitest 5 |
 | Database | MySQL 8.4.9, InnoDB, default REPEATABLE READ |
 | Build | Maven Wrapper (`backend/mvnw.cmd` / `backend/mvnw`), npm |
 
@@ -336,13 +339,32 @@ sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
 - Axios attaches the bearer token and normalizes errors; 401 clears the session.
 - Amounts are rendered from backend values; the only client-side sum is the fixed ¥2.00 packaging fee
   preview at checkout, and the server recalculates the final amount.
-- Element Plus components are imported on demand by `unplugin-vue-components`; the full Element Plus
-  stylesheet is imported once. (M2 adds route-level code splitting and drops the large single chunk.)
+- Element Plus components are imported on demand by `unplugin-vue-components`; pages are lazy-loaded
+  route chunks, so ECharts and the admin screens never enter the customer first-load bundle.
+- M2 UX: shared `PageSkeleton` (cards / list / table / detail) and `EmptyState` components, debounced
+  dish and phone search, optimistic cart quantity/removal and dish on/off-sale toggles with rollback,
+  `el-steps` order timeline, cancel/reject reason prompts, and lazy images in `FoodThumb` when a URL
+  is available (seed rows use deterministic colour placeholders).
+- Dashboard and Sales use ECharts (tree-shaken `echarts/core`); charts re-render on resize and when
+  the OS colour scheme changes.
+- Theme follows `prefers-color-scheme`; `useSystemTheme` toggles Element Plus dark tokens on `<html>`
+  before first paint. No manual switch and no vue-i18n in this milestone (both optional in §12).
 - The order board uses `EventSource('/api/admin/orders/stream?token=…')`; the backend publishes
   `orders-changed` after checkout, payment, cancellation and merchant transitions. EventSource cannot
   set headers, so the admin JWT is passed as a query parameter on that one endpoint.
 - Basic responsive behaviour: customer bottom tabs on small screens, desktop header above 900px;
   merchant board switches from a table to cards below 900px.
+
+Frontend commands:
+
+```bat
+cd frontend
+npm.cmd run dev          :: Vite on 5173 with /api proxy
+npm.cmd run build        :: production bundle in dist/
+npm.cmd run lint         :: ESLint flat config
+npm.cmd run test         :: Vitest unit tests (format + debounce)
+npm.cmd run format       :: Prettier write
+```
 
 ## 11. Verification (actually run on 2026-12-02)
 
@@ -368,6 +390,12 @@ sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
 | Stress matrix | 18 runs; atomic/pessimistic invariant true, naive oversold |
 | SSE | board updates from checkout/pay events without polling |
 | Browser walkthrough | customer address/orders + admin CRUD, sales EXPLAIN and SSE board at 390px/1280px |
+| M2 lint | `npm.cmd run lint` passes for `src/` and `tests/` |
+| M2 unit tests | `npm.cmd run test`: 15 tests pass (money/time/status/flavor/initials + debounce) |
+| M2 build | route chunks emitted per page; ECharts isolated in `SalesBarChart` chunk |
+| M2 UI walkthrough | skeleton components wired into every list; debounced search filters without pressing Search; cart stepper updates optimistically; cancelled order shows `el-steps` timeline; empty state rendered for a no-match dish search |
+| M2 charts | Dashboard top-dish bar chart and Sales bar chart render from live data |
+| M2 dark mode | emulated `prefers-color-scheme: dark`; customer and admin screens switch tokens, chart colours and tables |
 
 ## 12. Repository layout
 
@@ -383,13 +411,15 @@ food-delivery-system/
 │       ├── service/  mapper/  model/
 │   └── src/main/resources/application*.yml
 ├── frontend/                    # Vue 3 + Vite
+│   ├── eslint.config.js, .prettierrc.json, vitest.config.js
+│   ├── tests/                   # Vitest unit tests
 │   └── src/{api,components,composables,layouts,router,stores,styles,utils,views}
 ├── sql/                         # local-only Part A scripts (gitignored, not in public repo)
 ├── docs/                        # Part A/C/D documents
 └── results/, data/              # Part B outputs (gitignored)
 ```
 
-## 13. Scope: M0 + M1 done, M2/M3 remaining
+## 13. Scope: M0 + M1 + M2 done, M3 remaining
 
 Done in M0:
 
@@ -406,9 +436,17 @@ Done in M1:
 - Full address management; category/dish/setmeal/employee CRUD; BCrypt upgrade; SSE order board;
   unpaid timeout cancellation.
 
-Not implemented (optional M1): setmeal linkage deduction and the deliberate deadlock demo. M2 adds
-skeleton/empty states, debounced search, charts, ESLint/Vitest and route-level code splitting. M3 adds
-the full five-breakpoint device matrix. Both are outside this milestone.
+Done in M2:
+
+- Shared skeleton screens and empty states across customer and merchant lists; error toasts already
+  normalised by the Axios layer.
+- Debounced dish/customer search; optimistic cart quantities, removal and dish on/off-sale toggles
+  with rollback; cancel/reject reason prompts; `el-steps` order timeline; lazy images in `FoodThumb`.
+- ECharts top-dish charts on Dashboard and Sales (tree-shaken, lazy chunk).
+- ESLint 10 flat config, Prettier, Vitest suite; route-level code splitting; system dark mode.
+
+Not implemented (optional): setmeal linkage deduction and the deliberate deadlock demo from M1, plus
+vue-i18n and a manual dark-mode switch from M2. M3 adds the full five-breakpoint device matrix.
 
 ## 14. Troubleshooting
 

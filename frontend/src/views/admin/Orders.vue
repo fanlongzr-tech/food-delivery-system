@@ -27,7 +27,7 @@
       </button>
     </div>
 
-    <el-skeleton v-if="loading && !orders.length" :rows="6" animated />
+    <PageSkeleton v-if="loading && !orders.length" variant="list" :count="4" />
 
     <template v-else>
       <div v-if="orders.length">
@@ -149,10 +149,12 @@
         </div>
       </div>
 
-      <div v-else class="surface empty-state">
-        <h3>No orders in this tab</h3>
-        <p>New paid orders will appear here automatically.</p>
-      </div>
+      <EmptyState
+        v-else
+        class="surface"
+        title="No orders in this tab"
+        description="New paid orders will appear here automatically via the live stream."
+      />
     </template>
 
     <el-drawer
@@ -240,6 +242,8 @@
 <script setup>
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import {
   acceptOrder,

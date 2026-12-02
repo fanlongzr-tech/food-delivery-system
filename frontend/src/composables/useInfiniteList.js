@@ -18,6 +18,7 @@ export function useInfiniteList(loader) {
       items.value = []
       cursor.value = null
       hasMore.value = true
+      loaded.value = false
     }
     const myToken = ++token
     loading.value = true

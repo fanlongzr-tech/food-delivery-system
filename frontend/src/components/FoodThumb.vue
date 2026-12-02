@@ -1,16 +1,25 @@
 <template>
   <div class="food-thumb" :class="{ large }" :style="style">
-    <span>{{ label }}</span>
+    <img
+      v-if="src && !failed"
+      :src="src"
+      :alt="name"
+      loading="lazy"
+      decoding="async"
+      @error="failed = true"
+    />
+    <span v-else>{{ label }}</span>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { initials } from '@/utils/format'
 
 const props = defineProps({
   name: { type: String, default: '' },
   seed: { type: Number, default: 1 },
+  src: { type: String, default: '' },
   large: { type: Boolean, default: false }
 })
 
@@ -24,6 +33,15 @@ const palettes = [
   ['#8c2f39', '#d96c74'],
   ['#3d6b73', '#78b3b9']
 ]
+
+const failed = ref(false)
+
+watch(
+  () => props.src,
+  () => {
+    failed.value = false
+  }
+)
 
 const style = computed(() => {
   const palette = palettes[Math.abs(Number(props.seed) || 0) % palettes.length]

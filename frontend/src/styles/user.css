@@ -8,7 +8,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(251, 247, 242, 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
@@ -130,7 +130,7 @@
   grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--tabbar-bg);
   border-top: 1px solid var(--line);
   backdrop-filter: blur(14px);
 }
@@ -190,8 +190,8 @@
   justify-content: center;
   padding: 24px;
   background:
-    radial-gradient(1200px 600px at 8% 0%, #ffe8d6, transparent 60%),
-    radial-gradient(900px 500px at 100% 100%, #ffe0c2, transparent 55%),
+    radial-gradient(1200px 600px at 8% 0%, var(--login-glow-1), transparent 60%),
+    radial-gradient(900px 500px at 100% 100%, var(--login-glow-2), transparent 55%),
     var(--bg);
 }
 
@@ -234,7 +234,7 @@
 
 .quick-user {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 7px 13px;
   font-size: 13px;
@@ -361,7 +361,7 @@
 .category-chip {
   flex: 0 0 auto;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 8px 14px;
   font-weight: 700;
@@ -509,7 +509,7 @@
 }
 
 .add-btn:disabled {
-  background: #d8cabb;
+  background: var(--line-strong);
   cursor: not-allowed;
 }
 
@@ -524,7 +524,7 @@
   grid-template-columns: 110px 1fr;
   gap: 14px;
   padding: 14px;
-  background: linear-gradient(120deg, #fff, #fff8f0);
+  background: linear-gradient(120deg, var(--card), var(--brand-soft));
   border: 1px solid var(--line);
   border-radius: 20px;
   cursor: pointer;
@@ -559,7 +559,7 @@
   padding: 7px 14px;
   font-size: 13px;
   cursor: pointer;
-  background: #fff;
+  background: var(--card);
 }
 
 .flavor-option.selected {
@@ -747,7 +747,7 @@
 .filter-tab {
   flex: 0 0 auto;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 8px 14px;
   font-size: 13px;
@@ -849,6 +849,23 @@
   background: var(--brand);
 }
 
+.cancel-banner {
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid #f3c1c1;
+  background: #fff5f5;
+  border-radius: var(--radius);
+}
+
+html.dark .cancel-banner {
+  border-color: #5a2a2a;
+  background: #2a1515;
+}
+
+.cancel-label {
+  margin-right: 6px;
+}
+
 .item-line {
   display: flex;
   gap: 12px;
@@ -890,7 +907,7 @@
   align-items: center;
   gap: 16px;
   padding: 20px;
-  background: linear-gradient(135deg, #fff, #fff7ef);
+  background: linear-gradient(135deg, var(--card), var(--brand-soft));
   border: 1px solid var(--line);
   border-radius: 24px;
 }

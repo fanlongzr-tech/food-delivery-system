@@ -32,23 +32,34 @@
       two sources. Live JOIN always reflects the current completed orders.
     </div>
 
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <PageSkeleton v-if="loading" variant="table" :count="5" />
 
-    <div v-else class="table-card">
-      <el-table :data="rows" row-key="dishId" style="width: 100%">
-        <el-table-column prop="categoryId" label="Category" width="100" />
-        <el-table-column prop="dishName" label="Dish" min-width="180" />
-        <el-table-column prop="totalOrders" label="Orders" width="90" />
-        <el-table-column prop="totalQuantity" label="Units" width="90" />
-        <el-table-column label="Revenue" width="120">
-          <template #default="{ row }"><span class="price">{{ money(row.totalRevenue) }}</span></template>
-        </el-table-column>
-      </el-table>
-      <div v-if="!rows.length" class="empty-state" style="padding: 28px">
-        <h3>No completed sales in this range</h3>
-        <p>Complete an order, or refresh the pre-aggregation table.</p>
+    <template v-else>
+      <div v-if="rows.length" class="panel" style="margin-bottom: 16px">
+        <div class="panel-title">Units sold by dish · top {{ Math.min(rows.length, 10) }}</div>
+        <SalesBarChart :rows="rows" metric="quantity" :height="chartHeight" />
       </div>
-    </div>
+
+      <div class="table-card">
+        <el-table :data="rows" row-key="dishId" style="width: 100%">
+          <template #empty>
+            <EmptyState
+              title="No completed sales in this range"
+              description="Complete an order, or refresh the pre-aggregation table."
+            />
+          </template>
+          <el-table-column prop="categoryId" label="Category" width="100" />
+          <el-table-column prop="dishName" label="Dish" min-width="180" />
+          <el-table-column prop="totalOrders" label="Orders" width="90" />
+          <el-table-column prop="totalQuantity" label="Units" width="90" />
+          <el-table-column label="Revenue" width="120">
+            <template #default="{ row }">
+              <span class="price">{{ money(row.totalRevenue) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </template>
 
     <div class="panel" style="margin-top: 16px">
       <div class="panel-title">Q14 · one dish, lifetime</div>
@@ -101,14 +112,12 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  getDailySales,
-  getDishSales,
-  getExplain,
-  refreshSales
-} from '@/api/admin'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import SalesBarChart from '@/components/SalesBarChart.vue'
+import { getDailySales, getDishSales, getExplain, refreshSales } from '@/api/admin'
 import { money } from '@/utils/format'
 
 const today = new Date()
@@ -132,6 +141,8 @@ const explainUserId = ref(1)
 const explainDishId = ref(1)
 const explainLoading = ref(false)
 const plan = ref([])
+
+const chartHeight = computed(() => Math.min(360, Math.max(220, rows.value.length * 30)))
 
 onMounted(load)
 

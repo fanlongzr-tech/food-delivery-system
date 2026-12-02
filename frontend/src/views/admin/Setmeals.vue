@@ -30,10 +30,20 @@
       <el-button text :loading="loading" @click="load">Refresh</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <PageSkeleton v-if="loading" variant="table" :count="6" />
 
     <div v-else class="table-card">
       <el-table :data="setmeals" row-key="id" style="width: 100%">
+        <template #empty>
+          <EmptyState
+            title="No combos found"
+            description="Adjust the filters or create a new combo."
+          >
+            <template #actions>
+              <el-button type="primary" @click="openCreate">New combo</el-button>
+            </template>
+          </EmptyState>
+        </template>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="Setmeal" min-width="180" />
         <el-table-column label="Category" width="160">
@@ -121,6 +131,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createSetmeal,
   deleteSetmeal,

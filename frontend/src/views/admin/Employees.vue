@@ -22,10 +22,20 @@
       <el-button text :loading="loading" @click="load">Refresh</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <PageSkeleton v-if="loading" variant="table" :count="5" />
 
     <div v-else class="table-card">
       <el-table :data="employees" row-key="id" style="width: 100%">
+        <template #empty>
+          <EmptyState
+            title="No employees found"
+            description="Try another keyword or add a new employee."
+          >
+            <template #actions>
+              <el-button type="primary" @click="openCreate">New employee</el-button>
+            </template>
+          </EmptyState>
+        </template>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="name" label="Name" min-width="140" />
         <el-table-column prop="username" label="Username" width="130" />
@@ -90,6 +100,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createEmployee,
   deleteEmployee,

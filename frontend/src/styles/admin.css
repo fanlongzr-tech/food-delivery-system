@@ -99,7 +99,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  background: rgba(251, 247, 242, 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
   position: sticky;

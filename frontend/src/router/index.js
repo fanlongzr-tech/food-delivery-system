@@ -1,27 +1,27 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-// M0 keeps route components statically imported so the dev-server dependency graph is complete on
-// startup. M2 enables route-level code splitting.
+// Layouts stay eager so the shell paints immediately; every page is a separate chunk (M2, §10.2).
 import UserLayout from '@/layouts/UserLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
-import UserLogin from '@/views/user/Login.vue'
-import Home from '@/views/user/Home.vue'
-import Cart from '@/views/user/Cart.vue'
-import Checkout from '@/views/user/Checkout.vue'
-import Orders from '@/views/user/Orders.vue'
-import OrderDetail from '@/views/user/OrderDetail.vue'
-import Me from '@/views/user/Me.vue'
-import Address from '@/views/user/Address.vue'
-import AdminLogin from '@/views/admin/Login.vue'
-import AdminDashboard from '@/views/admin/Dashboard.vue'
-import AdminOrders from '@/views/admin/Orders.vue'
-import AdminCategories from '@/views/admin/Categories.vue'
-import AdminDishes from '@/views/admin/Dishes.vue'
-import AdminSetmeals from '@/views/admin/Setmeals.vue'
-import AdminEmployees from '@/views/admin/Employees.vue'
-import AdminUsers from '@/views/admin/Users.vue'
-import AdminSales from '@/views/admin/Sales.vue'
+
+const UserLogin = () => import('@/views/user/Login.vue')
+const Home = () => import('@/views/user/Home.vue')
+const Cart = () => import('@/views/user/Cart.vue')
+const Checkout = () => import('@/views/user/Checkout.vue')
+const Orders = () => import('@/views/user/Orders.vue')
+const OrderDetail = () => import('@/views/user/OrderDetail.vue')
+const Me = () => import('@/views/user/Me.vue')
+const Address = () => import('@/views/user/Address.vue')
+const AdminLogin = () => import('@/views/admin/Login.vue')
+const AdminDashboard = () => import('@/views/admin/Dashboard.vue')
+const AdminOrders = () => import('@/views/admin/Orders.vue')
+const AdminCategories = () => import('@/views/admin/Categories.vue')
+const AdminDishes = () => import('@/views/admin/Dishes.vue')
+const AdminSetmeals = () => import('@/views/admin/Setmeals.vue')
+const AdminEmployees = () => import('@/views/admin/Employees.vue')
+const AdminUsers = () => import('@/views/admin/Users.vue')
+const AdminSales = () => import('@/views/admin/Sales.vue')
 
 const routes = [
   {

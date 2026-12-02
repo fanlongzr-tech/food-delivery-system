@@ -8,7 +8,7 @@
       <el-button text :loading="loading" @click="load">Refresh</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="4" animated />
+    <PageSkeleton v-if="loading" variant="detail" />
 
     <template v-else>
       <div class="stat-grid">
@@ -30,24 +30,26 @@
       </div>
 
       <div class="panel">
-        <div class="panel-title">Pre-aggregation</div>
+        <div class="panel-title">Top dishes · last 30 days</div>
+        <SalesBarChart v-if="topRows.length" :rows="topRows" metric="quantity" :height="280" />
+        <EmptyState
+          v-else
+          title="No completed sales yet"
+          description="Completed orders will populate this chart."
+        />
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Daily sales snapshot</div>
         <p class="admin-note">
-          Runs the <code>INSERT ... ON DUPLICATE KEY UPDATE</code> from
-          <code>sql/02_views_and_queries.sql</code> Part 3. Use it after completing orders; M1 adds
-          the live vs. pre-aggregated comparison and EXPLAIN panel.
+          Rebuilds <code>daily_sales_summary</code> with <code>INSERT ... ON DUPLICATE KEY UPDATE</code>.
+          Use it after completing orders, then compare live and pre-aggregated queries on the Sales page.
         </p>
         <div class="row" style="margin-top: 12px; flex-wrap: wrap">
           <el-button :loading="refreshing" @click="doRefresh">Refresh daily_sales_summary</el-button>
           <el-button text @click="router.push('/admin/orders')">Open order board →</el-button>
+          <el-button text @click="router.push('/admin/sales')">Sales &amp; EXPLAIN →</el-button>
         </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">M0 scope</div>
-        <p class="admin-note">
-          Overview, order board and menu/checkout are implemented. Category, dish, setmeal and
-          employee management, sales charts and EXPLAIN are scheduled for M1.
-        </p>
       </div>
     </template>
   </div>
@@ -57,28 +59,39 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getDashboard, refreshSales } from '@/api/admin'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import SalesBarChart from '@/components/SalesBarChart.vue'
+import { getDailySales, getDashboard, refreshSales } from '@/api/admin'
 import { money } from '@/utils/format'
 
 const router = useRouter()
 const loading = ref(true)
 const refreshing = ref(false)
 const stats = reactive({ todayOrders: 0, todayRevenue: 0, pendingOrders: 0 })
+const topRows = ref([])
+
+const iso = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 onMounted(load)
 
 async function load() {
   loading.value = true
-  try {
-    const data = await getDashboard()
-    stats.todayOrders = data.todayOrders
-    stats.todayRevenue = data.todayRevenue
-    stats.pendingOrders = data.pendingOrders
-  } catch {
-    // Interceptor shows the message.
-  } finally {
-    loading.value = false
+  const today = new Date()
+  const from = new Date(today)
+  from.setDate(from.getDate() - 29)
+  const [statsResult, salesResult] = await Promise.allSettled([
+    getDashboard(),
+    getDailySales({ source: 'live', from: iso(from), to: iso(today) })
+  ])
+  if (statsResult.status === 'fulfilled') {
+    stats.todayOrders = statsResult.value.todayOrders
+    stats.todayRevenue = statsResult.value.todayRevenue
+    stats.pendingOrders = statsResult.value.pendingOrders
   }
+  topRows.value = salesResult.status === 'fulfilled' ? salesResult.value : []
+  loading.value = false
 }
 
 async function doRefresh() {

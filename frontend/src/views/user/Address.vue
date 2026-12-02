@@ -8,7 +8,7 @@
       <el-button type="primary" @click="openCreate">Add address</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="4" animated />
+    <PageSkeleton v-if="loading" variant="list" :count="3" />
 
     <template v-else>
       <div v-if="addresses.length" class="stack">
@@ -44,11 +44,16 @@
         </article>
       </div>
 
-      <div v-else class="surface empty-state">
-        <h3>No delivery addresses</h3>
-        <p>Add one so checkout can show a default delivery destination.</p>
-        <el-button type="primary" style="margin-top: 16px" @click="openCreate">Add address</el-button>
-      </div>
+      <EmptyState
+        v-else
+        class="surface"
+        title="No delivery addresses"
+        description="Add one so checkout can pre-select a default delivery destination."
+      >
+        <template #actions>
+          <el-button type="primary" @click="openCreate">Add address</el-button>
+        </template>
+      </EmptyState>
     </template>
 
     <el-dialog
@@ -110,6 +115,8 @@
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createAddress,
   deleteAddress,

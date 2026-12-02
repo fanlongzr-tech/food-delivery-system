@@ -32,7 +32,7 @@
       </button>
     </div>
 
-    <el-skeleton v-if="!loaded && loading" :rows="5" animated />
+    <PageSkeleton v-if="!loaded && loading" variant="list" :count="4" />
 
     <template v-else>
       <div v-if="items.length" class="stack">
@@ -71,20 +71,25 @@
         </div>
       </div>
 
-      <div v-else class="surface empty-state">
-        <h3>No orders here</h3>
-        <p>{{ active === 'all' ? "You haven't placed an order yet." : 'Nothing matches this status.' }}</p>
-        <el-button type="primary" style="margin-top: 16px" @click="router.push('/')">
-          Browse the menu
-        </el-button>
-      </div>
+      <EmptyState
+        v-else
+        class="surface"
+        :title="active === 'all' ? 'No orders yet' : 'Nothing in this status'"
+        :description="emptyDescription"
+      >
+        <template #actions>
+          <el-button type="primary" @click="router.push('/')">Browse the menu</el-button>
+        </template>
+      </EmptyState>
     </template>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { getOrders, getUserStats } from '@/api/user'
 import { useInfiniteList } from '@/composables/useInfiniteList'
@@ -95,6 +100,12 @@ const active = ref('all')
 const stats = ref({ completedOrders: 0, totalSpent: 0 })
 const sentinel = ref(null)
 let observer = null
+
+const emptyDescription = computed(() =>
+  active.value === 'all'
+    ? "You haven't placed an order yet."
+    : 'Try another filter or place a new order.'
+)
 
 const tabs = [
   { value: 'all', label: 'All' },

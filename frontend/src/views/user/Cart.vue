@@ -8,7 +8,7 @@
       <el-button v-if="cart.items.length" text type="danger" @click="clear">Clear cart</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <PageSkeleton v-if="loading" variant="list" :count="3" />
 
     <template v-else>
       <div v-if="cart.items.length" class="cart-list">
@@ -36,13 +36,16 @@
         </div>
       </div>
 
-      <div v-else class="surface empty-state">
-        <h3>Your cart is empty</h3>
-        <p>Pick something from the menu and it will show up here.</p>
-        <el-button type="primary" style="margin-top: 16px" @click="router.push('/')">
-          Browse the menu
-        </el-button>
-      </div>
+      <EmptyState
+        v-else
+        class="surface"
+        title="Your cart is empty"
+        description="Pick something from the menu and it will show up here."
+      >
+        <template #actions>
+          <el-button type="primary" @click="router.push('/')">Browse the menu</el-button>
+        </template>
+      </EmptyState>
 
       <div v-if="cart.items.length" class="cart-summary">
         <div class="summary-row">
@@ -72,7 +75,9 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import { clearCart, getCart, removeCart, updateCart } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { money } from '@/utils/format'
@@ -80,6 +85,7 @@ import { money } from '@/utils/format'
 const router = useRouter()
 const cart = useCartStore()
 const loading = ref(true)
+let requestToken = 0
 
 onMounted(load)
 
@@ -96,18 +102,24 @@ async function load() {
 
 async function changeNumber(item, value) {
   if (!value || value === item.number) return
+  const token = ++requestToken
+  cart.updateItemLocally(item.id, value)
   try {
-    cart.setCart(await updateCart(item.id, value))
+    const data = await updateCart(item.id, value)
+    if (token === requestToken) cart.setCart(data)
   } catch {
-    await load()
+    if (token === requestToken) await load()
   }
 }
 
 async function remove(item) {
+  const token = ++requestToken
+  cart.removeItemLocally(item.id)
   try {
-    cart.setCart(await removeCart(item.id))
+    const data = await removeCart(item.id)
+    if (token === requestToken) cart.setCart(data)
   } catch {
-    // Interceptor shows the message.
+    if (token === requestToken) await load()
   }
 }
 

@@ -46,7 +46,7 @@
       </button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="8" animated />
+    <PageSkeleton v-if="loading" variant="cards" :count="6" />
 
     <template v-else>
       <section
@@ -118,10 +118,16 @@
         </div>
       </section>
 
-      <div v-if="!categories.length" class="surface empty-state">
-        <h3>The menu is empty</h3>
-        <p>Run the database initialization step (dbinit) and refresh this page.</p>
-      </div>
+      <EmptyState
+        v-if="!categories.length"
+        class="surface"
+        title="The menu is empty"
+        description="Run the database initialization step (dbinit) and refresh this page."
+      >
+        <template #actions>
+          <el-button type="primary" @click="loadMenu">Reload menu</el-button>
+        </template>
+      </EmptyState>
     </template>
 
     <el-dialog
@@ -236,7 +242,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import { addCart, getFlavors, getMenu, getSetmeal } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { money, parseFlavorOptions } from '@/utils/format'

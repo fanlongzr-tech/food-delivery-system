@@ -1,6 +1,6 @@
 <template>
   <div class="page page-narrow">
-    <el-skeleton v-if="loading" :rows="8" animated />
+    <PageSkeleton v-if="loading" variant="detail" />
 
     <template v-else-if="order">
       <div class="detail-head">
@@ -15,24 +15,18 @@
         </div>
       </div>
 
-      <div class="status-strip">
-        <div
-          v-for="(step, index) in steps"
-          :key="step"
-          class="status-step"
-          :class="{ done: isStepDone(index) }"
-        />
-      </div>
-      <div class="row" style="justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 18px">
-        <span v-for="step in steps" :key="step">{{ step }}</span>
-      </div>
-
-      <div
-        v-if="order.status === 6"
-        class="surface"
-        style="padding: 14px; margin-bottom: 14px; border-color: #f3c1c1; background: #fff5f5"
+      <el-steps
+        :active="timelineActive"
+        finish-status="success"
+        :process-status="order.status === 6 ? 'error' : 'process'"
+        align-center
+        class="order-steps"
       >
-        <strong>Cancelled.</strong>
+        <el-step v-for="step in steps" :key="step" :title="step" />
+      </el-steps>
+
+      <div v-if="order.status === 6" class="cancel-banner">
+        <strong class="cancel-label">Cancelled.</strong>
         <span class="muted">
           {{ order.cancelReason || order.rejectionReason || 'This order was cancelled.' }}
         </span>
@@ -130,13 +124,16 @@
       </div>
     </template>
 
-    <div v-else class="surface empty-state">
-      <h3>Order not found</h3>
-      <p>It may belong to another account or no longer exist.</p>
-      <el-button type="primary" style="margin-top: 16px" @click="router.push('/orders')">
-        Back to orders
-      </el-button>
-    </div>
+    <EmptyState
+      v-else
+      class="surface"
+      title="Order not found"
+      description="It may belong to another account or no longer exist."
+    >
+      <template #actions>
+        <el-button type="primary" @click="router.push('/orders')">Back to orders</el-button>
+      </template>
+    </EmptyState>
   </div>
 </template>
 
@@ -144,7 +141,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { cancelOrder, getOrder, payOrder } from '@/api/user'
 import { formatTime, money } from '@/utils/format'
@@ -156,6 +155,11 @@ const loading = ref(true)
 const acting = ref(false)
 
 const steps = ['Placed', 'Paid', 'Accepted', 'Delivering', 'Completed']
+
+const timelineActive = computed(() => {
+  if (!order.value || order.value.status === 6) return 0
+  return Math.min(order.value.status, 5)
+})
 
 const itemsTotal = computed(() =>
   (order.value?.items || []).reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
@@ -181,11 +185,6 @@ async function load() {
   }
 }
 
-function isStepDone(index) {
-  if (!order.value || order.value.status === 6) return false
-  return order.value.status > index
-}
-
 async function pay() {
   acting.value = true
   try {
@@ -200,18 +199,26 @@ async function pay() {
 }
 
 async function cancel() {
+  let reason
   try {
-    await ElMessageBox.confirm(
-      'Cancelling before acceptance restores the stock immediately. Continue?',
+    const response = await ElMessageBox.prompt(
+      'Cancelling before acceptance restores the stock immediately. Tell the kitchen why (optional).',
       'Cancel order',
-      { confirmButtonText: 'Cancel order', cancelButtonText: 'Keep it', type: 'warning' }
+      {
+        inputValue: 'Cancelled by customer',
+        inputValidator: (value) => !value || value.length <= 100 || 'Max 100 characters',
+        confirmButtonText: 'Cancel order',
+        cancelButtonText: 'Keep it',
+        type: 'warning'
+      }
     )
+    reason = response.value
   } catch {
     return
   }
   acting.value = true
   try {
-    await cancelOrder(order.value.id, 'Cancelled by customer')
+    await cancelOrder(order.value.id, reason?.trim() || 'Cancelled by customer')
     ElMessage.success('Order cancelled')
     await load()
   } catch {
@@ -221,3 +228,22 @@ async function cancel() {
   }
 }
 </script>
+
+<style scoped>
+.order-steps {
+  margin: 18px 0 24px;
+}
+
+@media (max-width: 640px) {
+  .order-steps :deep(.el-step__title) {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  .order-steps :deep(.el-step__icon) {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+}
+</style>

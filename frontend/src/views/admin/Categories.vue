@@ -18,10 +18,20 @@
       <el-button text :loading="loading" @click="load">Refresh</el-button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <PageSkeleton v-if="loading" variant="table" :count="5" />
 
     <div v-else class="table-card">
       <el-table :data="categories" row-key="id" style="width: 100%">
+        <template #empty>
+          <EmptyState
+            title="No categories yet"
+            description="Create a category before adding dishes or combos."
+          >
+            <template #actions>
+              <el-button type="primary" @click="openCreate">New category</el-button>
+            </template>
+          </EmptyState>
+        </template>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column label="Type" width="130">
           <template #default="{ row }">
@@ -78,6 +88,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createCategory,
   deleteCategory,
