@@ -20,13 +20,21 @@ public interface CartMapper {
             + "FROM shopping_cart WHERE user_id = #{userId} ORDER BY id")
     List<ShoppingCart> selectByUser(@Param("userId") Long userId);
 
+    /**
+     * Q9 for a dish line. setmeal_id IS NULL is part of the leftmost-prefix lookup; writing
+     * `setmeal_id = NULL` would never match because NULL = NULL is unknown in SQL.
+     */
     @Select("SELECT id, name, image, user_id, dish_id, setmeal_id, dish_flavor, number, amount, create_time "
-            + "FROM shopping_cart WHERE user_id = #{userId} AND dish_id = #{dishId} AND setmeal_id = #{setmealId} "
+            + "FROM shopping_cart WHERE user_id = #{userId} AND dish_id = #{dishId} AND setmeal_id IS NULL "
             + "AND ((dish_flavor = #{flavor}) OR (dish_flavor IS NULL AND #{flavor} IS NULL)) LIMIT 1")
-    ShoppingCart selectByUserAndItem(@Param("userId") Long userId,
-                                     @Param("dishId") Long dishId,
-                                     @Param("setmealId") Long setmealId,
-                                     @Param("flavor") String flavor);
+    ShoppingCart selectDishLine(@Param("userId") Long userId,
+                                @Param("dishId") Long dishId,
+                                @Param("flavor") String flavor);
+
+    @Select("SELECT id, name, image, user_id, dish_id, setmeal_id, dish_flavor, number, amount, create_time "
+            + "FROM shopping_cart WHERE user_id = #{userId} AND setmeal_id = #{setmealId} AND dish_id IS NULL "
+            + "LIMIT 1")
+    ShoppingCart selectSetmealLine(@Param("userId") Long userId, @Param("setmealId") Long setmealId);
 
     @Select("SELECT id, name, image, user_id, dish_id, setmeal_id, dish_flavor, number, amount, create_time "
             + "FROM shopping_cart WHERE id = #{id} AND user_id = #{userId}")

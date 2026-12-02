@@ -63,8 +63,9 @@ public class CartService {
             if (userMapper.lockById(userId) == null) {
                 throw new BusinessException(ErrorCode.NOT_FOUND, "User not found");
             }
-            ShoppingCart existing = cartMapper.selectByUserAndItem(userId, item.dishId(), item.setmealId(),
-                    item.flavor());
+            ShoppingCart existing = item.dishId() != null
+                    ? cartMapper.selectDishLine(userId, item.dishId(), item.flavor())
+                    : cartMapper.selectSetmealLine(userId, item.setmealId());
             if (existing != null) {
                 int newNumber = existing.getNumber() + request.number();
                 cartMapper.updateNumberAndAmount(existing.getId(), userId, newNumber, item.price());
