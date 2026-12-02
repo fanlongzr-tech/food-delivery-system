@@ -2,6 +2,8 @@ package com.dsc5003.fooddelivery.model.entity;
 
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 @Data
 public class Employee {
     private Long id;
@@ -12,4 +14,5 @@ public class Employee {
     private Integer sex;
     private String idNumber;
     private Integer status;
+    private LocalDateTime createTime;
 }

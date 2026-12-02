@@ -5,11 +5,13 @@ import com.dsc5003.fooddelivery.model.dto.RejectRequest;
 import com.dsc5003.fooddelivery.model.vo.OrderDetailVO;
 import com.dsc5003.fooddelivery.model.vo.OrderSummaryVO;
 import com.dsc5003.fooddelivery.model.vo.StatusVO;
+import com.dsc5003.fooddelivery.service.OrderEventPublisher;
 import com.dsc5003.fooddelivery.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,9 +30,17 @@ import java.util.List;
 public class AdminOrderController {
 
     private final OrderService orderService;
+    private final OrderEventPublisher eventPublisher;
 
-    public AdminOrderController(OrderService orderService) {
+    public AdminOrderController(OrderService orderService, OrderEventPublisher eventPublisher) {
         this.orderService = orderService;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "SSE stream: reload the board when an order changes")
+    public SseEmitter stream() {
+        return eventPublisher.subscribe();
     }
 
     @GetMapping

@@ -16,6 +16,7 @@
   flex-direction: column;
   padding: 22px 16px;
   gap: 22px;
+  overflow-y: auto;
 }
 
 .admin-brand {
@@ -186,6 +187,40 @@
   gap: 10px;
   align-items: center;
   margin-bottom: 14px;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.admin-toolbar .spacer {
+  flex: 1;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.form-grid.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+@media (max-width: 640px) {
+  .form-grid,
+  .form-grid.three {
+    grid-template-columns: 1fr;
+  }
+}
+
+.explain-good {
+  color: var(--success);
+  font-weight: 700;
 }
 
 .board-toolbar .spacer {

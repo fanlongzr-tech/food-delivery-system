@@ -87,6 +87,11 @@ public class GlobalExceptionHandler {
                 return ResponseEntity.status(ErrorCode.DUPLICATE_KEY.httpStatus())
                         .body(Result.error(ErrorCode.DUPLICATE_KEY));
             }
+            if (errorCode == 1451 || errorCode == 1452) {
+                return ResponseEntity.status(ErrorCode.INVALID_STATE.httpStatus())
+                        .body(Result.error(ErrorCode.INVALID_STATE,
+                                "Record is referenced by other data"));
+            }
         }
         log.error("Database error", ex);
         return ResponseEntity.status(ErrorCode.INTERNAL_ERROR.httpStatus())

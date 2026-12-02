@@ -23,7 +23,9 @@
         <div class="panel">
           <div class="panel-title">
             <span>Delivery address</span>
-            <span class="muted" style="font-size: 12px">Q8 · default address</span>
+            <router-link to="/address" class="muted" style="font-size: 12px; font-weight: 700">
+              Manage addresses →
+            </router-link>
           </div>
           <div v-if="addresses.length" class="address-list">
             <div

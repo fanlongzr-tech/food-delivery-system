@@ -5,7 +5,18 @@
         <div class="eyebrow">History</div>
         <h2>My orders</h2>
       </div>
-      <el-button text :loading="loading" @click="load">Refresh</el-button>
+      <el-button text :loading="loading" @click="refresh">Refresh</el-button>
+    </div>
+
+    <div class="mini-stats">
+      <div class="mini-stat">
+        <strong>{{ stats.completedOrders }}</strong>
+        <span>completed orders</span>
+      </div>
+      <div class="mini-stat">
+        <strong>{{ money(stats.totalSpent) }}</strong>
+        <span>lifetime spend · Q12</span>
+      </div>
     </div>
 
     <div class="filter-tabs">
@@ -15,18 +26,18 @@
         type="button"
         class="filter-tab"
         :class="{ active: active === tab.value }"
-        @click="active = tab.value"
+        @click="selectTab(tab.value)"
       >
         {{ tab.label }}
       </button>
     </div>
 
-    <el-skeleton v-if="loading" :rows="5" animated />
+    <el-skeleton v-if="!loaded && loading" :rows="5" animated />
 
     <template v-else>
-      <div v-if="filtered.length" class="stack">
+      <div v-if="items.length" class="stack">
         <article
-          v-for="order in filtered"
+          v-for="order in items"
           :key="order.id"
           class="order-card"
           @click="router.push(`/orders/${order.id}`)"
@@ -49,6 +60,15 @@
             <span class="price">{{ money(order.amount) }}</span>
           </div>
         </article>
+
+        <div ref="sentinel" style="height: 1px"></div>
+
+        <div v-if="hasMore" style="text-align: center; padding: 10px 0">
+          <el-button text :loading="loading" @click="loadMore()">Load more</el-button>
+        </div>
+        <div v-else class="muted" style="text-align: center; font-size: 12px; padding: 10px 0">
+          End of history
+        </div>
       </div>
 
       <div v-else class="surface empty-state">
@@ -63,16 +83,18 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusTag from '@/components/StatusTag.vue'
-import { getOrders } from '@/api/user'
+import { getOrders, getUserStats } from '@/api/user'
+import { useInfiniteList } from '@/composables/useInfiniteList'
 import { formatTime, money } from '@/utils/format'
 
 const router = useRouter()
-const orders = ref([])
-const loading = ref(true)
 const active = ref('all')
+const stats = ref({ completedOrders: 0, totalSpent: 0 })
+const sentinel = ref(null)
+let observer = null
 
 const tabs = [
   { value: 'all', label: 'All' },
@@ -84,22 +106,58 @@ const tabs = [
   { value: 6, label: 'Cancelled' }
 ]
 
-const filtered = computed(() => {
-  if (active.value === 'all') return orders.value
-  return orders.value.filter((order) => order.status === active.value)
+const { items, hasMore, loading, loaded, loadMore, reset } = useInfiniteList((cursor) =>
+  getOrders({
+    mode: 'keyset',
+    size: 10,
+    cursor,
+    status: active.value === 'all' ? undefined : active.value
+  })
+)
+
+onMounted(async () => {
+  await Promise.all([reset(), loadStats()])
+  await nextTick()
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        loadMore()
+      }
+    },
+    { rootMargin: '160px' }
+  )
+  observeSentinel()
 })
 
-onMounted(load)
+onUnmounted(() => {
+  if (observer) observer.disconnect()
+})
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await getOrders({ page: 1, size: 100 })
-    orders.value = data.records || []
-  } catch {
-    orders.value = []
-  } finally {
-    loading.value = false
+watch(sentinel, () => observeSentinel())
+
+function observeSentinel() {
+  if (!observer) return
+  observer.disconnect()
+  if (sentinel.value) {
+    observer.observe(sentinel.value)
   }
+}
+
+async function loadStats() {
+  try {
+    stats.value = await getUserStats()
+  } catch {
+    stats.value = { completedOrders: 0, totalSpent: 0 }
+  }
+}
+
+function selectTab(value) {
+  if (active.value === value) return
+  active.value = value
+  reset()
+}
+
+async function refresh() {
+  await Promise.all([reset(), loadStats()])
 }
 </script>

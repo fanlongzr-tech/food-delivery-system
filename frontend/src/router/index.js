@@ -12,9 +12,16 @@ import Checkout from '@/views/user/Checkout.vue'
 import Orders from '@/views/user/Orders.vue'
 import OrderDetail from '@/views/user/OrderDetail.vue'
 import Me from '@/views/user/Me.vue'
+import Address from '@/views/user/Address.vue'
 import AdminLogin from '@/views/admin/Login.vue'
 import AdminDashboard from '@/views/admin/Dashboard.vue'
 import AdminOrders from '@/views/admin/Orders.vue'
+import AdminCategories from '@/views/admin/Categories.vue'
+import AdminDishes from '@/views/admin/Dishes.vue'
+import AdminSetmeals from '@/views/admin/Setmeals.vue'
+import AdminEmployees from '@/views/admin/Employees.vue'
+import AdminUsers from '@/views/admin/Users.vue'
+import AdminSales from '@/views/admin/Sales.vue'
 
 const routes = [
   {
@@ -32,6 +39,7 @@ const routes = [
       { path: 'checkout', name: 'checkout', component: Checkout },
       { path: 'orders', name: 'orders', component: Orders },
       { path: 'orders/:id', name: 'order-detail', component: OrderDetail },
+      { path: 'address', name: 'address', component: Address },
       { path: 'me', name: 'me', component: Me }
     ]
   },
@@ -47,7 +55,13 @@ const routes = [
     children: [
       { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', name: 'admin-dashboard', component: AdminDashboard },
-      { path: 'orders', name: 'admin-orders', component: AdminOrders }
+      { path: 'orders', name: 'admin-orders', component: AdminOrders },
+      { path: 'categories', name: 'admin-categories', component: AdminCategories },
+      { path: 'dishes', name: 'admin-dishes', component: AdminDishes },
+      { path: 'setmeals', name: 'admin-setmeals', component: AdminSetmeals },
+      { path: 'employees', name: 'admin-employees', component: AdminEmployees },
+      { path: 'users', name: 'admin-users', component: AdminUsers },
+      { path: 'sales', name: 'admin-sales', component: AdminSales }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

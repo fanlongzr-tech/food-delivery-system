@@ -6,7 +6,10 @@
         <h2>Orders</h2>
       </div>
       <div class="row">
-        <span class="admin-note">Auto-refresh every 5s</span>
+        <span class="admin-note">
+          <span :style="{ color: sseState === 'live' ? 'var(--success)' : 'var(--muted)' }">●</span>
+          {{ sseState === 'live' ? 'Live updates (SSE)' : 'Connecting…' }}
+        </span>
         <el-button text :loading="loading" @click="load">Refresh</el-button>
       </div>
     </div>
@@ -247,9 +250,11 @@ import {
   rejectOrder
 } from '@/api/admin'
 import { useViewport } from '@/composables/useViewport'
+import { useAuthStore } from '@/stores/auth'
 import { formatTime, money } from '@/utils/format'
 
 const { isMobile } = useViewport()
+const auth = useAuthStore()
 
 const tabs = [
   { value: 2, label: 'New' },
@@ -263,19 +268,36 @@ const tabs = [
 const active = ref(2)
 const orders = ref([])
 const loading = ref(false)
+const pendingReload = ref(false)
 const actingId = ref(null)
+const sseState = ref('connecting')
 const drawer = reactive({ visible: false, loading: false, order: null })
 
-let timer = null
+let source = null
 
 onMounted(() => {
   load()
-  timer = setInterval(load, 5000)
+  connectStream()
 })
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  if (source) source.close()
 })
+
+function connectStream() {
+  const token = encodeURIComponent(auth.token)
+  source = new EventSource(`/api/admin/orders/stream?token=${token}`)
+  source.onopen = () => {
+    sseState.value = 'live'
+  }
+  source.onerror = () => {
+    sseState.value = 'connecting'
+    // EventSource reconnects automatically; keep the source open.
+  }
+  source.addEventListener('orders-changed', () => {
+    load()
+  })
+}
 
 function changeTab(value) {
   active.value = value
@@ -283,7 +305,10 @@ function changeTab(value) {
 }
 
 async function load() {
-  if (loading.value) return
+  if (loading.value) {
+    pendingReload.value = true
+    return
+  }
   loading.value = true
   try {
     orders.value = await getBoard({
@@ -294,6 +319,10 @@ async function load() {
     // Interceptor shows the message.
   } finally {
     loading.value = false
+    if (pendingReload.value) {
+      pendingReload.value = false
+      load()
+    }
   }
 }
 

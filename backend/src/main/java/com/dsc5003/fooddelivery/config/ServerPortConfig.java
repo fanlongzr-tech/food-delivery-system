@@ -15,7 +15,13 @@ public class ServerPortConfig {
 
     @Bean
     public WebServerFactoryCustomizer<ConfigurableWebServerFactory> serverPortCustomizer(
-            @Value("${app.server.port:8080}") int port) {
-        return factory -> factory.setPort(port);
+            @Value("${app.server.port:8080}") int port,
+            @Value("${server.port:8080}") int serverPort) {
+        return factory -> {
+            // @SpringBootTest(webEnvironment = RANDOM_PORT) sets server.port=0; keep it.
+            if (serverPort != 0) {
+                factory.setPort(port);
+            }
+        };
     }
 }

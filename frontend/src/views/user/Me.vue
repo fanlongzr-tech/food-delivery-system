@@ -23,6 +23,10 @@
         <span>My orders</span>
         <span class="muted">View history →</span>
       </router-link>
+      <router-link to="/address" class="profile-link">
+        <span>Address book</span>
+        <span class="muted">Manage delivery addresses →</span>
+      </router-link>
       <router-link to="/cart" class="profile-link">
         <span>Cart</span>
         <span class="muted">{{ cart.totalNumber }} items →</span>

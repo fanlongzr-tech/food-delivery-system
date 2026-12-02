@@ -2,9 +2,11 @@ package com.dsc5003.fooddelivery.service;
 
 import com.dsc5003.fooddelivery.checkout.CheckoutItem;
 import com.dsc5003.fooddelivery.checkout.InsufficientStockException;
+import com.dsc5003.fooddelivery.checkout.IsolationLevel;
 import com.dsc5003.fooddelivery.checkout.ItemType;
 import com.dsc5003.fooddelivery.checkout.OrderNumbers;
 import com.dsc5003.fooddelivery.checkout.StockDeductor;
+import com.dsc5003.fooddelivery.checkout.StockStrategy;
 import com.dsc5003.fooddelivery.common.BusinessException;
 import com.dsc5003.fooddelivery.common.ErrorCode;
 import com.dsc5003.fooddelivery.mapper.AddressBookMapper;
@@ -23,14 +25,17 @@ import com.dsc5003.fooddelivery.model.entity.Setmeal;
 import com.dsc5003.fooddelivery.model.entity.ShoppingCart;
 import com.dsc5003.fooddelivery.model.entity.User;
 import com.dsc5003.fooddelivery.model.vo.CheckoutResultVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,6 +45,8 @@ import java.util.Objects;
 
 @Service
 public class CheckoutService {
+
+    private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
 
     /**
      * Packaging is priced by the backend only; clients never submit prices (section 3, principle 2).
@@ -54,14 +61,21 @@ public class CheckoutService {
     private final OrderMapper orderMapper;
     private final OrderDetailMapper orderDetailMapper;
     private final StockDeductor stockDeductor;
-    private final TransactionTemplate checkoutTx;
+    private final PlatformTransactionManager transactionManager;
+    private final OrderEventPublisher eventPublisher;
+    private final StockStrategy defaultStrategy;
+    private final IsolationLevel defaultIsolation;
+    private final boolean experimentsEnabled;
+    private final int maxRetries;
 
     public CheckoutService(UserMapper userMapper, CartMapper cartMapper, AddressBookMapper addressBookMapper,
                            DishMapper dishMapper, SetmealMapper setmealMapper, OrderMapper orderMapper,
                            OrderDetailMapper orderDetailMapper, StockDeductor stockDeductor,
-                           PlatformTransactionManager transactionManager,
+                           PlatformTransactionManager transactionManager, OrderEventPublisher eventPublisher,
                            @Value("${app.checkout.isolation:DEFAULT}") String isolation,
-                           @Value("${app.checkout.strategy:atomic}") String strategy) {
+                           @Value("${app.checkout.strategy:atomic}") String strategy,
+                           @Value("${app.experiments.enabled:false}") boolean experimentsEnabled,
+                           @Value("${app.checkout.max-retries:3}") int maxRetries) {
         this.userMapper = userMapper;
         this.cartMapper = cartMapper;
         this.addressBookMapper = addressBookMapper;
@@ -70,14 +84,20 @@ public class CheckoutService {
         this.orderMapper = orderMapper;
         this.orderDetailMapper = orderDetailMapper;
         this.stockDeductor = stockDeductor;
-        this.checkoutTx = new TransactionTemplate(transactionManager);
-        this.checkoutTx.setIsolationLevel(resolveIsolation(isolation));
-        if (!"atomic".equalsIgnoreCase(strategy)) {
-            throw new IllegalStateException("M0 supports CHECKOUT_STRATEGY=atomic only; got " + strategy);
+        this.transactionManager = transactionManager;
+        this.eventPublisher = eventPublisher;
+        this.defaultStrategy = StockStrategy.parse(strategy);
+        this.defaultIsolation = IsolationLevel.parse(isolation);
+        this.experimentsEnabled = experimentsEnabled;
+        this.maxRetries = Math.max(1, maxRetries);
+        if (this.defaultStrategy == StockStrategy.NAIVE && !experimentsEnabled) {
+            throw new IllegalStateException(
+                    "CHECKOUT_STRATEGY=naive is an experiment and requires EXPERIMENTS_ENABLED=true");
         }
     }
 
-    public CheckoutResultVO checkout(Long userId, CheckoutRequest request, String idempotencyKey) {
+    public CheckoutResultVO checkout(Long userId, CheckoutRequest request, String idempotencyKey,
+                                     String headerStrategy, String headerIsolation) {
         String orderNumber = null;
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             try {
@@ -86,10 +106,17 @@ public class CheckoutService {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, ex.getMessage());
             }
         }
+
+        StockStrategy strategy = resolveStrategy(headerStrategy);
+        IsolationLevel isolation = resolveIsolation(headerIsolation);
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setIsolationLevel(isolation.springValue());
+
         final String number = orderNumber;
         try {
-            CheckoutResult result = Objects.requireNonNull(
-                    checkoutTx.execute(status -> doCheckout(userId, request, number)));
+            CheckoutResult result = executeWithRetry(tx, userId, request, number, strategy);
+            eventPublisher.publish("orders-changed",
+                    Map.of("orderId", result.orderId(), "status", result.status()));
             return new CheckoutResultVO(result.orderId(), result.orderNumber(), result.amount(), result.status());
         } catch (InsufficientStockException ex) {
             List<Map<String, Object>> details = stockDeductor.inspectShortages(ex.getItems(), ex.getFailedItem());
@@ -98,10 +125,60 @@ public class CheckoutService {
         }
     }
 
+    private StockStrategy resolveStrategy(String headerStrategy) {
+        if (!experimentsEnabled || headerStrategy == null || headerStrategy.isBlank()) {
+            return defaultStrategy;
+        }
+        try {
+            return StockStrategy.parse(headerStrategy);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, ex.getMessage());
+        }
+    }
+
+    private IsolationLevel resolveIsolation(String headerIsolation) {
+        if (!experimentsEnabled || headerIsolation == null || headerIsolation.isBlank()) {
+            return defaultIsolation;
+        }
+        try {
+            return IsolationLevel.parse(headerIsolation);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, ex.getMessage());
+        }
+    }
+
+    /**
+     * Retries a fully rolled-back checkout after MySQL deadlock (1213) or lock wait timeout (1205).
+     */
+    private CheckoutResult executeWithRetry(TransactionTemplate tx, Long userId, CheckoutRequest request,
+                                            String orderNumber, StockStrategy strategy) {
+        for (int attempt = 1; attempt <= maxRetries; attempt += 1) {
+            try {
+                return Objects.requireNonNull(tx.execute(status -> doCheckout(userId, request, orderNumber, strategy)));
+            } catch (DataAccessException ex) {
+                if (!isRetryable(ex) || attempt == maxRetries) {
+                    throw ex;
+                }
+                log.warn("Checkout deadlock/lock timeout, retrying ({}/{}): {}", attempt, maxRetries,
+                        ex.getMostSpecificCause().getMessage());
+            }
+        }
+        throw new IllegalStateException("Retry loop exited unexpectedly");
+    }
+
+    private boolean isRetryable(DataAccessException ex) {
+        Throwable root = ex.getMostSpecificCause();
+        if (root instanceof SQLException sqlException) {
+            return sqlException.getErrorCode() == 1213 || sqlException.getErrorCode() == 1205;
+        }
+        return false;
+    }
+
     /**
      * Transaction body. Lock order: user row -> dishes (id asc) -> setmeals (id asc).
      */
-    private CheckoutResult doCheckout(Long userId, CheckoutRequest request, String orderNumber) {
+    private CheckoutResult doCheckout(Long userId, CheckoutRequest request, String orderNumber,
+                                      StockStrategy strategy) {
         if (userMapper.lockById(userId) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "User not found");
         }
@@ -166,7 +243,7 @@ public class CheckoutService {
         }
 
         items.sort(CheckoutItem.LOCK_ORDER);
-        stockDeductor.deductAtomic(items);
+        stockDeductor.deduct(items, strategy);
 
         BigDecimal goodsAmount = BigDecimal.ZERO;
         for (CheckoutItem item : items) {
@@ -234,17 +311,6 @@ public class CheckoutService {
         if (value != null && !value.isBlank()) {
             parts.add(value.trim());
         }
-    }
-
-    private int resolveIsolation(String isolation) {
-        if (isolation == null || isolation.isBlank() || "DEFAULT".equalsIgnoreCase(isolation)) {
-            return TransactionDefinition.ISOLATION_DEFAULT;
-        }
-        return switch (isolation.toUpperCase()) {
-            case "READ_COMMITTED" -> TransactionDefinition.ISOLATION_READ_COMMITTED;
-            case "REPEATABLE_READ" -> TransactionDefinition.ISOLATION_REPEATABLE_READ;
-            default -> throw new IllegalStateException("Unsupported CHECKOUT_ISOLATION: " + isolation);
-        };
     }
 
     private record CheckoutResult(Long orderId, String orderNumber, BigDecimal amount, Integer status) {

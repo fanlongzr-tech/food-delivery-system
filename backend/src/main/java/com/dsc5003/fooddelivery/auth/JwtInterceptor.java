@@ -32,7 +32,15 @@ public class JwtInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        String path = request.getRequestURI();
         String header = request.getHeader("Authorization");
+        // EventSource cannot set headers; allow the admin SSE endpoint to use ?token=.
+        if ((header == null || !header.startsWith("Bearer ")) && "/api/admin/orders/stream".equals(path)) {
+            String queryToken = request.getParameter("token");
+            if (queryToken != null && !queryToken.isBlank()) {
+                header = "Bearer " + queryToken;
+            }
+        }
         if (header == null || !header.startsWith("Bearer ")) {
             writeError(response, ErrorCode.UNAUTHORIZED);
             return false;
@@ -40,7 +48,6 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         try {
             AuthUser user = jwtService.parse(header.substring(7));
-            String path = request.getRequestURI();
             if (path.startsWith("/api/admin") && !AuthUser.ROLE_ADMIN.equals(user.role())) {
                 writeError(response, ErrorCode.FORBIDDEN);
                 return false;

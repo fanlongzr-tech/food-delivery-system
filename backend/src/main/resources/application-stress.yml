@@ -1,0 +1,20 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+
+app:
+  orders:
+    auto-cancel-enabled: false
+  stress:
+    base-url: ${STRESS_BASE_URL:http://127.0.0.1:8080}
+    concurrency: ${STRESS_CONCURRENCY:100}
+    stock: ${STRESS_STOCK:10}
+    dish-id: ${STRESS_DISH_ID:1}
+    strategy: ${STRESS_STRATEGY:atomic}
+    isolation: ${STRESS_ISOLATION:REPEATABLE_READ}
+    results-dir: ${STRESS_RESULTS_DIR:../results}
+
+logging:
+  level:
+    root: INFO

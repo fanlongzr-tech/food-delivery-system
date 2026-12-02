@@ -26,13 +26,16 @@ public class CheckoutController {
     }
 
     @PostMapping("/checkout")
-    @Operation(summary = "Checkout: atomic stock deduction with Idempotency-Key support")
+    @Operation(summary = "Checkout: stock deduction with Idempotency-Key and optional experiment headers")
     public Result<CheckoutResultVO> checkout(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Stock-Strategy", required = false) String stockStrategy,
+            @RequestHeader(value = "X-Isolation-Level", required = false) String isolationLevel,
             @Valid @RequestBody(required = false) CheckoutRequest request) {
         CheckoutRequest safeRequest = request == null
                 ? new CheckoutRequest(null, null, 0, 1)
                 : request;
-        return Result.ok(checkoutService.checkout(LoginContext.userId(), safeRequest, idempotencyKey));
+        return Result.ok(checkoutService.checkout(LoginContext.userId(), safeRequest, idempotencyKey,
+                stockStrategy, isolationLevel));
     }
 }

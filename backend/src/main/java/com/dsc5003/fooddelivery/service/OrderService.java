@@ -2,7 +2,9 @@ package com.dsc5003.fooddelivery.service;
 
 import com.dsc5003.fooddelivery.checkout.ItemType;
 import com.dsc5003.fooddelivery.common.BusinessException;
+import com.dsc5003.fooddelivery.common.CursorCodec;
 import com.dsc5003.fooddelivery.common.ErrorCode;
+import com.dsc5003.fooddelivery.common.KeysetPage;
 import com.dsc5003.fooddelivery.common.PageResult;
 import com.dsc5003.fooddelivery.mapper.DishMapper;
 import com.dsc5003.fooddelivery.mapper.OrderDetailMapper;
@@ -14,6 +16,9 @@ import com.dsc5003.fooddelivery.model.vo.OrderDetailVO;
 import com.dsc5003.fooddelivery.model.vo.OrderItemVO;
 import com.dsc5003.fooddelivery.model.vo.OrderSummaryVO;
 import com.dsc5003.fooddelivery.model.vo.StatusVO;
+import com.dsc5003.fooddelivery.model.vo.UserStatsRow;
+import com.dsc5003.fooddelivery.model.vo.UserStatsVO;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,16 +40,22 @@ public class OrderService {
     private final OrderDetailMapper orderDetailMapper;
     private final DishMapper dishMapper;
     private final SetmealMapper setmealMapper;
+    private final OrderEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
+    private final int unpaidTimeoutMinutes;
 
     public OrderService(OrderMapper orderMapper, OrderDetailMapper orderDetailMapper,
                         DishMapper dishMapper, SetmealMapper setmealMapper,
-                        PlatformTransactionManager transactionManager) {
+                        OrderEventPublisher eventPublisher,
+                        PlatformTransactionManager transactionManager,
+                        @Value("${app.orders.unpaid-timeout-minutes:15}") int unpaidTimeoutMinutes) {
         this.orderMapper = orderMapper;
         this.orderDetailMapper = orderDetailMapper;
         this.dishMapper = dishMapper;
         this.setmealMapper = setmealMapper;
+        this.eventPublisher = eventPublisher;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.unpaidTimeoutMinutes = unpaidTimeoutMinutes;
     }
 
     /**
@@ -52,6 +63,7 @@ public class OrderService {
      */
     public StatusVO pay(Long userId, Long orderId) {
         if (orderMapper.pay(orderId, userId) == 1) {
+            publishEvent(orderId, 2);
             return new StatusVO(orderId, 2);
         }
         Orders order = orderMapper.selectStatusById(orderId);
@@ -70,7 +82,7 @@ public class OrderService {
      * status flip is the gate (section 5.8.6).
      */
     public StatusVO cancelByUser(Long userId, Long orderId, String reason) {
-        return Objects.requireNonNull(transactionTemplate.execute(status -> {
+        StatusVO result = Objects.requireNonNull(transactionTemplate.execute(status -> {
             int updated = orderMapper.cancelByUser(orderId, userId, reason);
             if (updated == 0) {
                 Orders order = orderMapper.selectStatusById(orderId);
@@ -87,6 +99,8 @@ public class OrderService {
             restoreStock(orderId);
             return new StatusVO(orderId, 6);
         }));
+        publishEvent(orderId, result.status());
+        return result;
     }
 
     public PageResult<OrderSummaryVO> listForUser(Long userId, int page, int size) {
@@ -99,6 +113,71 @@ public class OrderService {
                 .map(this::toSummary)
                 .toList();
         return new PageResult<>(records, total, safePage, safeSize);
+    }
+
+    /**
+     * Q10b keyset pagination. Fetch size + 1 rows to decide hasMore.
+     */
+    public KeysetPage<OrderSummaryVO> listForUserKeyset(Long userId, Integer status, String cursor, int size) {
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        CursorCodec.Cursor decoded = null;
+        if (cursor != null && !cursor.isBlank()) {
+            try {
+                decoded = CursorCodec.decode(cursor);
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "Invalid cursor");
+            }
+        }
+        List<Orders> rows = orderMapper.selectPageKeyset(userId, status,
+                decoded == null ? null : decoded.orderTime(),
+                decoded == null ? null : decoded.id(),
+                safeSize + 1);
+        boolean hasMore = rows.size() > safeSize;
+        List<Orders> page = hasMore ? rows.subList(0, safeSize) : rows;
+        String nextCursor = null;
+        if (!page.isEmpty()) {
+            Orders last = page.get(page.size() - 1);
+            nextCursor = CursorCodec.encode(last.getOrderTime(), last.getId());
+        }
+        List<OrderSummaryVO> records = page.stream().map(this::toSummary).toList();
+        return new KeysetPage<>(records, nextCursor, hasMore);
+    }
+
+    /**
+     * Q12 lifetime stats from the covering index.
+     */
+    public UserStatsVO userStats(Long userId) {
+        UserStatsRow row = orderMapper.selectUserStats(userId);
+        if (row == null) {
+            return new UserStatsVO(0, BigDecimal.ZERO.setScale(2));
+        }
+        return new UserStatsVO(
+                row.getCompletedOrders() == null ? 0 : row.getCompletedOrders(),
+                row.getTotalSpent() == null ? BigDecimal.ZERO.setScale(2) : row.getTotalSpent());
+    }
+
+    /**
+     * M1 scheduled cancellation: only unpaid (status 1) orders older than the timeout.
+     * The conditional UPDATE is the gate, so stock is restored at most once.
+     */
+    public int cancelExpired(int limit) {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(unpaidTimeoutMinutes);
+        List<Long> expired = orderMapper.selectExpiredUnpaid(cutoff, Math.min(Math.max(limit, 1), 500));
+        int cancelled = 0;
+        for (Long orderId : expired) {
+            Boolean changed = transactionTemplate.execute(status -> {
+                if (orderMapper.cancelExpired(orderId, cutoff, "Payment timeout") == 1) {
+                    restoreStock(orderId);
+                    return true;
+                }
+                return false;
+            });
+            if (Boolean.TRUE.equals(changed)) {
+                cancelled += 1;
+                publishEvent(orderId, 6);
+            }
+        }
+        return cancelled;
     }
 
     public OrderDetailVO detailForUser(Long userId, Long orderId) {
@@ -132,6 +211,7 @@ public class OrderService {
 
     public StatusVO complete(Long orderId) {
         if (orderMapper.complete(orderId) == 1) {
+            publishEvent(orderId, 5);
             return new StatusVO(orderId, 5);
         }
         Orders order = orderMapper.selectStatusById(orderId);
@@ -146,7 +226,7 @@ public class OrderService {
      * Merchant rejection is the 2 -> 6 case of cancellation; the status flip guards the single restore.
      */
     public StatusVO reject(Long orderId, String reason) {
-        return Objects.requireNonNull(transactionTemplate.execute(status -> {
+        StatusVO result = Objects.requireNonNull(transactionTemplate.execute(status -> {
             int updated = orderMapper.reject(orderId, reason);
             if (updated == 0) {
                 Orders order = orderMapper.selectStatusById(orderId);
@@ -163,10 +243,13 @@ public class OrderService {
             restoreStock(orderId);
             return new StatusVO(orderId, 6);
         }));
+        publishEvent(orderId, result.status());
+        return result;
     }
 
     private StatusVO transition(Long orderId, int from, int to) {
         if (orderMapper.transition(orderId, from, to) == 1) {
+            publishEvent(orderId, to);
             return new StatusVO(orderId, to);
         }
         Orders order = orderMapper.selectStatusById(orderId);
@@ -206,6 +289,10 @@ public class OrderService {
         String key = type.key() + ":" + id;
         RestoreLine existing = lines.get(key);
         lines.put(key, new RestoreLine(type, id, (existing == null ? 0 : existing.quantity()) + quantity));
+    }
+
+    private void publishEvent(Long orderId, int status) {
+        eventPublisher.publish("orders-changed", Map.of("orderId", orderId, "status", status));
     }
 
     private OrderSummaryVO toSummary(Orders order) {

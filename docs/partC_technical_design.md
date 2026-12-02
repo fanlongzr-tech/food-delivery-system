@@ -5,7 +5,7 @@
 > 分工：C — 实现与仓库（接口 · 前端 · 并发扣库存与事务隔离 · README 一键启动 · 仓库创建 · 报告第 4 节 1.5 页）
 > 版本：v1.1 · 2026-12-02（v1.1 把原 `README.md` 里 Part C 技术文档的可取之处并入本文，清单见第 0 节"合并记录"）
 > 上游输入：`docs/partA_design_and_indexing.md`、`sql/01_schema.sql`、`sql/02_views_and_queries.sql`、`sql/03_seed_small.sql`、`DATABASE_CONNECTION_GUIDE.md`
-> 状态：**技术方案已确认，代码尚未实现**。本文的目录、命令、接口和预期数字都是验收契约，不是运行结果；代码落地后必须用实测结果更新对应章节，不能把计划写成已通过的结果。
+> 状态：**M0 + M1 已实现并验收（2026-12-02）**；M2/M3 未开始。M1 的三策略压测矩阵、11.2 并发正确性用例、Q12/Q14 EXPLAIN、地址与管理端 CRUD、SSE 看板均已实测，结果见 `README.md` 与 `results/stress_summary.csv`。本文其余目录、命令和接口仍是后续里程碑的验收契约，不能把未运行的计划写成结果。
 
 ---
 

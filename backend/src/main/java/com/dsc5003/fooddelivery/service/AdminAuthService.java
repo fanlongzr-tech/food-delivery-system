@@ -8,46 +8,45 @@ import com.dsc5003.fooddelivery.mapper.EmployeeMapper;
 import com.dsc5003.fooddelivery.model.dto.AdminLoginRequest;
 import com.dsc5003.fooddelivery.model.entity.Employee;
 import com.dsc5003.fooddelivery.model.vo.AdminLoginVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 
 @Service
 public class AdminAuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminAuthService.class);
+
     private final EmployeeMapper employeeMapper;
     private final JwtService jwtService;
+    private final PasswordService passwordService;
 
-    public AdminAuthService(EmployeeMapper employeeMapper, JwtService jwtService) {
+    public AdminAuthService(EmployeeMapper employeeMapper, JwtService jwtService,
+                            PasswordService passwordService) {
         this.employeeMapper = employeeMapper;
         this.jwtService = jwtService;
+        this.passwordService = passwordService;
     }
 
     /**
-     * M0 keeps MD5 comparison for the seeded accounts (both are "123456").
-     * M1 upgrades to transparent BCrypt re-hash after a successful login.
+     * Seeded MD5 accounts are upgraded to BCrypt on their first successful M1 login.
      */
     public AdminLoginVO login(AdminLoginRequest request) {
         Employee employee = employeeMapper.selectByUsername(request.username().trim());
-        if (employee == null || !md5(request.password()).equalsIgnoreCase(employee.getPassword())) {
+        if (employee == null || !passwordService.matches(request.password(), employee.getPassword())) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "Invalid username or password");
         }
         if (employee.getStatus() == null || employee.getStatus() == 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Account is disabled");
         }
+        if (!passwordService.isBcrypt(employee.getPassword())) {
+            try {
+                employeeMapper.updatePassword(employee.getId(), passwordService.encode(request.password()));
+            } catch (RuntimeException ex) {
+                log.warn("Could not upgrade employee {} password to BCrypt", employee.getUsername(), ex);
+            }
+        }
         String token = jwtService.createToken(employee.getId(), AuthUser.ROLE_ADMIN, employee.getUsername());
         return new AdminLoginVO(token, AuthUser.ROLE_ADMIN, employee.getName(), employee.getUsername());
-    }
-
-    private String md5(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("MD5");
-            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("MD5 unavailable", ex);
-        }
     }
 }

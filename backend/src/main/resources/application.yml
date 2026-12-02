@@ -37,6 +37,14 @@ app:
   checkout:
     strategy: ${CHECKOUT_STRATEGY:atomic}
     isolation: ${CHECKOUT_ISOLATION:DEFAULT}
+    max-retries: ${CHECKOUT_MAX_RETRIES:3}
+  experiments:
+    enabled: ${EXPERIMENTS_ENABLED:false}
+  orders:
+    unpaid-timeout-minutes: ${UNPAID_TIMEOUT_MINUTES:15}
+    auto-cancel-enabled: ${AUTO_CANCEL_ENABLED:true}
+    cancel-unpaid-ms: ${CANCEL_UNPAID_MS:60000}
+    cancel-unpaid-initial-delay-ms: ${CANCEL_UNPAID_INITIAL_DELAY_MS:30000}
   dbinit:
     sql-dir: ${DB_SQL_DIR:../sql}
     force: false

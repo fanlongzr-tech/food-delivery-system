@@ -6,7 +6,6 @@ import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,6 +39,40 @@ public interface OrderMapper {
 
     @Select("SELECT COUNT(*) FROM orders WHERE user_id = #{userId}")
     long countByUser(@Param("userId") Long userId);
+
+    /**
+     * Q10b: keyset pagination over idx_orders_user_time_id.
+     * status is an optional M1 filter; the cursor tuple is (order_time, id).
+     */
+    @Select("<script>"
+            + "SELECT id, number, status, pay_status, amount, order_time, consignee, user_id "
+            + "FROM orders WHERE user_id = #{userId} "
+            + "<if test='status != null'> AND status = #{status}</if>"
+            + "<if test='cursorTime != null'> AND (order_time &lt; #{cursorTime} "
+            + "OR (order_time = #{cursorTime} AND id &lt; #{cursorId}))</if>"
+            + " ORDER BY order_time DESC, id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Orders> selectPageKeyset(@Param("userId") Long userId,
+                                  @Param("status") Integer status,
+                                  @Param("cursorTime") LocalDateTime cursorTime,
+                                  @Param("cursorId") Long cursorId,
+                                  @Param("limit") int limit);
+
+    /**
+     * Q12: covering index idx_orders_user_status_amt (user_id, status, amount).
+     */
+    @Select("SELECT COUNT(*) AS completed_orders, COALESCE(SUM(amount), 0.00) AS total_spent "
+            + "FROM orders WHERE user_id = #{userId} AND status = 5")
+    com.dsc5003.fooddelivery.model.vo.UserStatsRow selectUserStats(@Param("userId") Long userId);
+
+    @Select("SELECT id FROM orders WHERE status = 1 AND order_time < #{cutoff} "
+            + "ORDER BY order_time ASC LIMIT #{limit}")
+    List<Long> selectExpiredUnpaid(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
+
+    @Update("UPDATE orders SET status = 6, cancel_time = NOW(), cancel_reason = #{reason} "
+            + "WHERE id = #{id} AND status = 1 AND order_time < #{cutoff}")
+    int cancelExpired(@Param("id") Long id, @Param("cutoff") LocalDateTime cutoff,
+                      @Param("reason") String reason);
 
     /**
      * Q11: bound index idx_orders_status_time (status, order_time, id).

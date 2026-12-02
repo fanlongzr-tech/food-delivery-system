@@ -1,3 +1,7 @@
+app:
+  experiments:
+    enabled: true
+
 logging:
   level:
     com.dsc5003.fooddelivery.mapper: DEBUG
