@@ -4,7 +4,7 @@ Online food delivery demo (Meituan Waimai / HungryPanda style) with a customer o
 merchant back-office. MySQL is the system of record; the backend owns pricing, stock and order
 state; the frontend never sends prices.
 
-> **v1.0.1 — M0–M3 complete and verified (2026-12-02).** The customer flow
+> **v1.1.0 — M0–M3 complete and verified (2026-12-02).** The customer flow
 > login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone,
 > tablet and desktop. M1 adds three stock strategies, isolation switching, a virtual-thread stress
 > matrix, keyset pagination, full admin CRUD, address management, Q12/Q14/Q15 + EXPLAIN, SSE, unpaid
@@ -12,9 +12,9 @@ state; the frontend never sends prices.
 > search, optimistic updates, a status timeline, ECharts, ESLint/Prettier/Vitest, route-level code
 > splitting and system dark mode. M3 adds the five-tier breakpoint system: phone tabs → tablet
 > two-column with a cart drawer → desktop three columns, plus the merchant drawer / 64px rail /
-> 220px sidebar forms and touch-detail tuning. The UI now uses a Meituan-inspired yellow/black
-> theme across both apps (post-v1.0.1 visual pass): yellow header, white cards, red prices, a
-> floating cart on phones and a black merchant sidebar with yellow active states.
+> 220px sidebar forms and touch-detail tuning. v1.1.0 adds a Meituan-inspired yellow/black theme
+> across both apps: yellow header, white cards, red prices, a floating cart on phones and a black
+> merchant sidebar with yellow active states.
 
 ## 1. Architecture
 
@@ -183,7 +183,7 @@ Customer login is intentionally simulated for development. The production replac
 instead of accepting a phone number. Seeded employee passwords are MD5; the first successful login
 upgrades them to BCrypt, and employees created from the console are written as BCrypt.
 
-## 8. API (v1.0.1)
+## 8. API (v1.1.0)
 
 All responses use `{ "code": 0, "message": "ok", "data": ... }` and carry an `X-Request-Id` header.
 Customer endpoints require a `USER` token; merchant endpoints require an `ADMIN` token
@@ -500,7 +500,7 @@ Done in M3:
 - Device-matrix verification from 375px to 1920px plus landscape rotation, with zero horizontal
   overflow and zero console errors.
 
-UI pass (post-v1.0.1):
+UI pass (v1.1.0):
 
 - Meituan-inspired yellow/black visual system across all customer and merchant pages, including the
   shop header, category rail/sidebar, floating cart, 3-tab bar, status pills and dark-mode palette.

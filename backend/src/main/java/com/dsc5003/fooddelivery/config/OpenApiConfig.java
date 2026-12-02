@@ -12,7 +12,7 @@ public class OpenApiConfig {
     public OpenAPI foodDeliveryOpenApi() {
         return new OpenAPI().info(new Info()
                 .title("Food Delivery System API")
-                .version("1.0.1")
+                .version("1.1.0")
                 .description("DSC5003 Track 1 - customer app and merchant back-office. "
                         + "Endpoints map to the indexed queries Q1-Q15b from Part A."));
     }

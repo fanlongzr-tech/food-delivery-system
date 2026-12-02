@@ -13,7 +13,7 @@
 
   <groupId>com.dsc5003</groupId>
   <artifactId>food-delivery-backend</artifactId>
-  <version>1.0.1</version>
+  <version>1.1.0</version>
   <name>food-delivery-backend</name>
   <description>DSC5003 food delivery system - Part C backend</description>
 
