@@ -1,0 +1,133 @@
+erDiagram
+    EMPLOYEE ||--o{ CATEGORY : "creates/updates"
+    EMPLOYEE ||--o{ DISH : "manages"
+    EMPLOYEE ||--o{ SETMEAL : "manages"
+    CATEGORY ||--o{ DISH : "classifies"
+    CATEGORY ||--o{ SETMEAL : "groups"
+    DISH ||--o{ DISH_FLAVOR : "has_flavor"
+    SETMEAL ||--|{ SETMEAL_DISH : "contains"
+    DISH ||--o{ SETMEAL_DISH : "included_in"
+    USER ||--o{ ADDRESS_BOOK : "owns"
+    USER ||--o{ SHOPPING_CART : "holds"
+    DISH ||--o{ SHOPPING_CART : "added_to"
+    SETMEAL ||--o{ SHOPPING_CART : "added_to"
+    USER ||--o{ ORDERS : "places"
+    ADDRESS_BOOK ||--o{ ORDERS : "ships_to"
+    ORDERS ||--|{ ORDER_DETAIL : "contains"
+    DISH ||--o{ ORDER_DETAIL : "ordered_as"
+    SETMEAL ||--o{ ORDER_DETAIL : "ordered_as"
+    CATEGORY ||--o{ DAILY_SALES_SUMMARY : "summarizes"
+    DISH ||--o{ DAILY_SALES_SUMMARY : "aggregates"
+
+    EMPLOYEE {
+        bigint id PK
+        varchar username UK
+        varchar name
+        varchar phone
+        tinyint sex
+        varchar id_number UK
+        tinyint status
+    }
+    CATEGORY {
+        bigint id PK
+        tinyint type
+        varchar name UK
+        int sort
+        tinyint status
+        bigint create_user FK
+    }
+    DISH {
+        bigint id PK
+        varchar name UK
+        bigint category_id FK
+        decimal price
+        int stock
+        tinyint status
+        int sort
+    }
+    DISH_FLAVOR {
+        bigint id PK
+        bigint dish_id FK
+        varchar name
+        varchar value
+    }
+    SETMEAL {
+        bigint id PK
+        bigint category_id FK
+        varchar name UK
+        decimal price
+        int stock
+        tinyint status
+    }
+    SETMEAL_DISH {
+        bigint id PK
+        bigint setmeal_id FK
+        bigint dish_id FK
+        varchar name
+        decimal price
+        int copies
+    }
+    USER {
+        bigint id PK
+        varchar openid UK
+        varchar name
+        varchar phone
+        tinyint sex
+    }
+    ADDRESS_BOOK {
+        bigint id PK
+        bigint user_id FK
+        varchar consignee
+        varchar phone
+        varchar province_code
+        varchar province_name
+        varchar city_code
+        varchar city_name
+        varchar district_code
+        varchar district_name
+        varchar detail
+        tinyint is_default
+    }
+    SHOPPING_CART {
+        bigint id PK
+        bigint user_id FK
+        bigint dish_id FK
+        bigint setmeal_id FK
+        varchar name
+        varchar dish_flavor
+        int number
+        decimal amount
+    }
+    ORDERS {
+        bigint id PK
+        varchar number UK
+        tinyint status
+        bigint user_id FK
+        bigint address_book_id FK
+        datetime order_time
+        tinyint pay_status
+        decimal amount
+        varchar phone
+        varchar address
+        varchar consignee
+    }
+    ORDER_DETAIL {
+        bigint id PK
+        bigint order_id FK
+        bigint dish_id FK
+        bigint setmeal_id FK
+        varchar name
+        varchar dish_flavor
+        int number
+        decimal amount
+    }
+    DAILY_SALES_SUMMARY {
+        bigint id PK
+        date summary_date
+        bigint category_id FK
+        bigint dish_id FK
+        varchar dish_name
+        int total_orders
+        int total_quantity
+        decimal total_revenue
+    }
