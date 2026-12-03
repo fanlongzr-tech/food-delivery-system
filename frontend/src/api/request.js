@@ -1,6 +1,6 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { toast } from '@/utils/toast'
 
 const request = axios.create({
   baseURL: '/api',
@@ -32,7 +32,7 @@ request.interceptors.response.use(
       return body.data
     }
     if (!response.config.skipErrorToast) {
-      ElMessage.error(body?.message || 'Request failed')
+      toast.error(body?.message || 'Request failed')
     }
     return Promise.reject({
       code: body?.code,
@@ -45,10 +45,13 @@ request.interceptors.response.use(
     if (normalized.status === 401) {
       useAuthStore().logout()
       const isAdminArea = window.location.pathname.startsWith('/admin')
-      window.location.href = isAdminArea ? '/admin/login' : '/login'
+      const target = isAdminArea ? '/admin/login' : '/login'
+      if (window.location.pathname !== target) {
+        window.location.href = target
+      }
     }
     if (!error.config?.skipErrorToast) {
-      ElMessage.error(normalized.message || 'Network error')
+      toast.error(normalized.message || 'Network error')
     }
     return Promise.reject(normalized)
   }

@@ -1,64 +1,71 @@
 <template>
-  <div class="page page-narrow">
-    <div class="section-title">
-      <div>
-        <div class="eyebrow">Account</div>
-        <h2>Hello, {{ auth.user?.name || 'there' }}</h2>
-      </div>
-    </div>
+  <div class="page">
+    <div class="wrap page--narrow">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">Account</p>
+          <h1>Hello, {{ firstName }}.</h1>
+        </div>
+      </header>
 
-    <div class="profile-card">
-      <div class="profile-avatar">{{ initials(auth.user?.name) }}</div>
-      <div>
-        <div style="font-size: 20px; font-weight: 800">{{ auth.user?.name }}</div>
-        <div class="muted">{{ auth.user?.phone }}</div>
-        <div class="muted" style="font-size: 12px; margin-top: 4px">
-          Customer #{{ auth.user?.id }}
+      <div class="account-head">
+        <div class="account-seal" aria-hidden="true">{{ initials(auth.user?.name) }}</div>
+        <div>
+          <div style="font-family: var(--font-display); font-size: 24px; font-weight: 600">
+            {{ auth.user?.name || 'Guest' }}
+          </div>
+          <div class="muted small">{{ auth.user?.phone }}</div>
+          <div class="micro faint">Customer #{{ auth.user?.id }}</div>
         </div>
       </div>
-    </div>
 
-    <div class="stack" style="margin-top: 18px">
-      <router-link to="/orders" class="profile-link">
-        <span>My orders</span>
-        <span class="muted">View history →</span>
-      </router-link>
-      <router-link to="/address" class="profile-link">
-        <span>Address book</span>
-        <span class="muted">Manage delivery addresses →</span>
-      </router-link>
-      <router-link to="/cart" class="profile-link">
-        <span>Cart</span>
-        <span class="muted">{{ cart.totalNumber }} items →</span>
-      </router-link>
-      <router-link to="/admin/login" class="profile-link">
-        <span>Merchant console</span>
-        <span class="muted">Staff only →</span>
-      </router-link>
-    </div>
+      <nav class="account-links" aria-label="Account">
+        <router-link to="/orders" class="account-link">
+          <strong>Your orders</strong>
+          <span>History and receipts →</span>
+        </router-link>
+        <router-link to="/address" class="account-link">
+          <strong>Address book</strong>
+          <span>Where the rider goes →</span>
+        </router-link>
+        <router-link to="/cart" class="account-link">
+          <strong>The docket</strong>
+          <span>{{ plural(cart.totalNumber, 'item') }} →</span>
+        </router-link>
+        <router-link to="/admin/login" class="account-link">
+          <strong>Merchant console</strong>
+          <span>Staff only →</span>
+        </router-link>
+      </nav>
 
-    <div class="panel" style="margin-top: 18px">
-      <div class="panel-title">About this demo</div>
-      <p class="admin-note">
-        Customer login is simulated for development. The app talks to the Spring Boot backend at
-        <code>/api/user/**</code>; money and stock decisions are made server-side. Search, address
-        management, keyset order history, dark mode and the responsive menu are included in v1.1.0.
-      </p>
-    </div>
+      <section class="panel" style="margin-top: 32px">
+        <div class="panel__head"><h3>About this demo</h3></div>
+        <p class="small muted" style="line-height: 1.7; max-width: 62ch">
+          Customer sign-in is simulated for coursework: the server exchanges a phone number for a
+          token instead of verifying an SMS code. Everything else is the real flow — the Spring Boot
+          backend prices the order, holds the stock in one transaction, and issues the order number.
+        </p>
+      </section>
 
-    <el-button style="margin-top: 18px; width: 100%" @click="signOut">Sign out</el-button>
+      <button type="button" class="btn btn--quiet btn--block" style="margin-top: 28px" @click="signOut">
+        Sign out
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
-import { initials } from '@/utils/format'
+import { initials, plural } from '@/utils/format'
 
 const router = useRouter()
 const auth = useAuthStore()
 const cart = useCartStore()
+
+const firstName = computed(() => String(auth.user?.name || 'there').split(' ')[0])
 
 function signOut() {
   auth.logout()

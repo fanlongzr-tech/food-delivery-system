@@ -1,101 +1,116 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Menu structure</div>
-        <h2>Categories</h2>
+        <h1>Categories</h1>
+        <p class="console-head__sub">The order of the menu, and whether a section is on the floor.</p>
       </div>
-      <el-button type="primary" @click="openCreate">New category</el-button>
+      <div class="console-head__actions">
+        <button type="button" class="btn btn--primary btn--small" @click="openCreate">
+          New category
+        </button>
+      </div>
     </div>
 
-    <div class="admin-toolbar">
-      <el-select v-model="typeFilter" style="width: 190px" @change="load">
-        <el-option label="All categories" value="all" />
-        <el-option label="Dish categories" value="1" />
-        <el-option label="Setmeal categories" value="2" />
-      </el-select>
+    <div class="toolbar">
+      <select v-model="typeFilter" class="select" aria-label="Filter by type" @change="load">
+        <option value="all">All categories</option>
+        <option value="1">Dish categories</option>
+        <option value="2">Combo categories</option>
+      </select>
       <span class="spacer"></span>
-      <el-button text :loading="loading" @click="load">Refresh</el-button>
+      <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="load">
+        Refresh
+      </button>
     </div>
 
     <PageSkeleton v-if="loading" variant="table" :count="5" />
 
-    <div v-else class="table-card">
-      <el-table :data="categories" row-key="id" style="width: 100%">
-        <template #empty>
-          <EmptyState
-            title="No categories yet"
-            description="Create a category before adding dishes or combos."
-          >
-            <template #actions>
-              <el-button type="primary" @click="openCreate">New category</el-button>
-            </template>
-          </EmptyState>
-        </template>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column label="Type" width="130">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.type === 1 ? 'primary' : 'success'">
-              {{ row.type === 1 ? 'Dish' : 'Setmeal' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="name" label="Name" min-width="180" />
-        <el-table-column prop="sort" label="Sort" width="90" />
-        <el-table-column label="Status" width="110">
-          <template #default="{ row }">
-            <el-switch
-              :model-value="row.status === 1"
-              @change="(value) => toggleStatus(row, value)"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="Actions" width="150" fixed="right">
-          <template #default="{ row }">
-            <el-button text size="small" @click="openEdit(row)">Edit</el-button>
-            <el-button text type="danger" size="small" @click="remove(row)">Delete</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <div v-else class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width: 70px">ID</th>
+            <th style="width: 130px">Type</th>
+            <th>Name</th>
+            <th class="num" style="width: 90px">Sort</th>
+            <th style="width: 120px">On the menu</th>
+            <th style="width: 150px; text-align: right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in categories" :key="row.id">
+            <td class="mono muted">{{ row.id }}</td>
+            <td>
+              <span class="tag" :class="row.type === 2 ? 'tag--amber' : ''">
+                {{ row.type === 1 ? 'Dish' : 'Combo' }}
+              </span>
+            </td>
+            <td><strong>{{ row.name }}</strong></td>
+            <td class="num">{{ row.sort }}</td>
+            <td>
+              <AppSwitch
+                :model-value="row.status === 1"
+                :label="`${row.name} visible`"
+                @update:model-value="(value) => toggleStatus(row, value)"
+              />
+            </td>
+            <td>
+              <div class="row-actions">
+                <button type="button" @click="openEdit(row)">Edit</button>
+                <button type="button" class="is-danger" @click="remove(row)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="!categories.length">
+            <td colspan="6">
+              <p class="console-empty">No categories yet. Create one before adding dishes.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.editing ? 'Edit category' : 'New category'" width="min(460px, 92vw)">
-      <el-form label-position="top">
-        <el-form-item label="Type">
-          <el-select v-model="form.type" style="width: 100%">
-            <el-option label="Dish category" :value="1" />
-            <el-option label="Setmeal category" :value="2" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="Name">
-          <el-input v-model="form.name" maxlength="32" />
-        </el-form-item>
-        <el-form-item label="Sort order">
-          <el-input-number v-model="form.sort" :min="0" :max="9999" />
-        </el-form-item>
-        <el-form-item label="Enabled">
-          <el-switch v-model="form.status" />
-        </el-form-item>
-      </el-form>
+    <AppModal v-model="dialog.visible" :title="dialog.editing ? 'Edit category' : 'New category'" narrow>
+      <form class="form-stack" @submit.prevent="save">
+        <label class="field">
+          <span class="field-label">Type</span>
+          <select v-model.number="form.type" class="select">
+            <option :value="1">Dish category</option>
+            <option :value="2">Combo category</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Name</span>
+          <input v-model="form.name" class="input" maxlength="32" placeholder="Sichuan classics" />
+        </label>
+        <label class="field">
+          <span class="field-label">Sort order</span>
+          <input v-model.number="form.sort" class="input" type="number" min="0" max="9999" />
+        </label>
+        <label class="checkline">
+          <AppSwitch v-model="form.status" />
+          Visible on the menu
+        </label>
+      </form>
       <template #footer>
-        <el-button @click="dialog.visible = false">Cancel</el-button>
-        <el-button type="primary" :loading="dialog.saving" @click="save">Save</el-button>
+        <button type="button" class="btn btn--quiet" @click="dialog.visible = false">Cancel</button>
+        <button type="button" class="btn btn--primary" :disabled="dialog.saving" @click="save">
+          {{ dialog.saving ? 'Saving…' : 'Save category' }}
+        </button>
       </template>
-    </el-dialog>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import EmptyState from '@/components/EmptyState.vue'
+import AppModal from '@/components/AppModal.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
-import {
-  createCategory,
-  deleteCategory,
-  getCategories,
-  updateCategory
-} from '@/api/admin'
+import { createCategory, deleteCategory, getCategories, updateCategory } from '@/api/admin'
+import { confirmDialog } from '@/utils/dialog'
+import { toast } from '@/utils/toast'
 
 const categories = ref([])
 const loading = ref(true)
@@ -108,7 +123,9 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    categories.value = await getCategories(typeFilter.value === 'all' ? undefined : Number(typeFilter.value))
+    categories.value = await getCategories(
+      typeFilter.value === 'all' ? undefined : Number(typeFilter.value)
+    )
   } catch {
     categories.value = []
   } finally {
@@ -136,7 +153,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.name.trim()) {
-    ElMessage.warning('Name is required')
+    toast.warning('Give the category a name')
     return
   }
   dialog.saving = true
@@ -147,16 +164,13 @@ async function save() {
       sort: form.sort,
       status: form.status ? 1 : 0
     }
-    if (dialog.editing) {
-      await updateCategory(form.id, payload)
-    } else {
-      await createCategory(payload)
-    }
+    if (dialog.editing) await updateCategory(form.id, payload)
+    else await createCategory(payload)
     dialog.visible = false
-    ElMessage.success('Category saved')
+    toast.success('Category saved')
     await load()
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     dialog.saving = false
   }
@@ -170,26 +184,28 @@ async function toggleStatus(row, value) {
       sort: row.sort,
       status: value ? 1 : 0
     })
-    ElMessage.success(value ? 'Category enabled' : 'Category disabled')
+    row.status = value ? 1 : 0
+    toast.success(value ? 'Category is visible' : 'Category hidden')
   } catch {
-    // Interceptor shows the message.
-  } finally {
     await load()
   }
 }
 
 async function remove(row) {
+  const confirmed = await confirmDialog({
+    title: `Delete “${row.name}”?`,
+    message: 'Dishes in this category have to be moved or removed first.',
+    confirmText: 'Delete',
+    cancelText: 'Keep',
+    danger: true
+  })
+  if (!confirmed) return
   try {
-    await ElMessageBox.confirm(`Delete category "${row.name}"?`, 'Delete category', {
-      confirmButtonText: 'Delete',
-      cancelButtonText: 'Keep',
-      type: 'warning'
-    })
     await deleteCategory(row.id)
-    ElMessage.success('Category deleted')
+    toast.success('Category deleted')
     await load()
   } catch {
-    // Cancelled or failed.
+    /* reported by the request layer */
   }
 }
 </script>

@@ -1,93 +1,92 @@
 <template>
-  <div class="page page-narrow">
-    <div class="section-title">
-      <div>
-        <div class="eyebrow">History</div>
-        <h2>My orders</h2>
+  <div class="page">
+    <div class="wrap page--narrow">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">History</p>
+          <h1>Your orders</h1>
+        </div>
+        <div class="page-head__aside">
+          <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="refresh">
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      <div class="stats-strip">
+        <div>
+          <strong>{{ stats.completedOrders }}</strong>
+          <span>{{ stats.completedOrders === 1 ? 'Completed order' : 'Completed orders' }}</span>
+        </div>
+        <div>
+          <strong>{{ money(stats.totalSpent) }}</strong>
+          <span>Lifetime spend</span>
+        </div>
       </div>
-      <el-button text :loading="loading" @click="refresh">Refresh</el-button>
-    </div>
 
-    <div class="mini-stats">
-      <div class="mini-stat">
-        <strong>{{ stats.completedOrders }}</strong>
-        <span>completed orders</span>
-      </div>
-      <div class="mini-stat">
-        <strong>{{ money(stats.totalSpent) }}</strong>
-        <span>lifetime spend · Q12</span>
-      </div>
-    </div>
-
-    <div class="filter-tabs">
-      <button
-        v-for="tab in tabs"
-        :key="tab.value"
-        type="button"
-        class="filter-tab"
-        :class="{ active: active === tab.value }"
-        @click="selectTab(tab.value)"
-      >
-        {{ tab.label }}
-      </button>
-    </div>
-
-    <PageSkeleton v-if="!loaded && loading" variant="list" :count="4" />
-
-    <template v-else>
-      <div v-if="items.length" class="stack">
-        <article
-          v-for="order in items"
-          :key="order.id"
-          class="order-card"
-          @click="router.push(`/orders/${order.id}`)"
+      <div class="filter-row" role="tablist" aria-label="Filter orders">
+        <button
+          v-for="tab in tabs"
+          :key="tab.value"
+          type="button"
+          role="tab"
+          class="filter-chip"
+          :class="{ 'is-active': active === tab.value }"
+          :aria-selected="active === tab.value"
+          @click="selectTab(tab.value)"
         >
-          <div class="order-head">
-            <div style="min-width: 0">
-              <div class="order-number">{{ order.number }}</div>
-              <div class="muted" style="font-size: 12px; margin-top: 2px">
-                {{ formatTime(order.orderTime) }}
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <PageSkeleton v-if="!loaded && loading" :count="4" />
+
+      <template v-else>
+        <div v-if="items.length">
+          <router-link
+            v-for="order in items"
+            :key="order.id"
+            :to="`/orders/${order.id}`"
+            class="order-row"
+          >
+            <div>
+              <div class="order-row__number">{{ order.number }}</div>
+              <div class="order-row__meta">
+                {{ formatTime(order.orderTime) }} · {{ order.consignee }} ·
+                {{ order.payStatus === 1 ? 'Paid' : 'Unpaid' }}
               </div>
             </div>
             <StatusTag :status="order.status" />
-          </div>
-          <div class="order-meta">
-            <span>{{ order.consignee }}</span>
-            <span>{{ order.payStatus === 1 ? 'Paid' : 'Unpaid' }}</span>
-          </div>
-          <div class="order-foot">
-            <span class="muted" style="font-size: 12px">Tap to open the receipt</span>
-            <span class="price">{{ money(order.amount) }}</span>
-          </div>
-        </article>
+            <div class="order-row__amount">{{ money(order.amount) }}</div>
+            <span class="order-row__chev" aria-hidden="true">→</span>
+          </router-link>
 
-        <div ref="sentinel" style="height: 1px"></div>
+          <div ref="sentinel" style="height: 1px"></div>
 
-        <div v-if="hasMore" style="text-align: center; padding: 10px 0">
-          <el-button text :loading="loading" @click="loadMore()">Load more</el-button>
+          <div v-if="hasMore" class="load-more">
+            <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="loadMore()">
+              {{ loading ? 'Loading…' : 'Load more' }}
+            </button>
+          </div>
+          <p v-else class="end-note">End of history</p>
         </div>
-        <div v-else class="muted" style="text-align: center; font-size: 12px; padding: 10px 0">
-          End of history
-        </div>
-      </div>
 
-      <EmptyState
-        v-else
-        class="surface"
-        :title="active === 'all' ? 'No orders yet' : 'Nothing in this status'"
-        :description="emptyDescription"
-      >
-        <template #actions>
-          <el-button type="primary" @click="router.push('/')">Browse the menu</el-button>
-        </template>
-      </EmptyState>
-    </template>
+        <EmptyState
+          v-else
+          :title="active === 'all' ? 'No orders yet' : 'Nothing in this status'"
+          :description="emptyDescription"
+        >
+          <template #actions>
+            <router-link to="/" class="btn btn--primary">Browse the menu</router-link>
+          </template>
+        </EmptyState>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -95,7 +94,6 @@ import { getOrders, getUserStats } from '@/api/user'
 import { useInfiniteList } from '@/composables/useInfiniteList'
 import { formatTime, money } from '@/utils/format'
 
-const router = useRouter()
 const active = ref('all')
 const stats = ref({ completedOrders: 0, totalSpent: 0 })
 const sentinel = ref(null)
@@ -103,8 +101,8 @@ let observer = null
 
 const emptyDescription = computed(() =>
   active.value === 'all'
-    ? "You haven't placed an order yet."
-    : 'Try another filter or place a new order.'
+    ? 'The first order is the hardest. The menu is one screen away.'
+    : 'Try another status, or place a new order.'
 )
 
 const tabs = [
@@ -131,27 +129,21 @@ onMounted(async () => {
   await nextTick()
   observer = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        loadMore()
-      }
+      if (entries.some((entry) => entry.isIntersecting)) loadMore()
     },
     { rootMargin: '160px' }
   )
   observeSentinel()
 })
 
-onUnmounted(() => {
-  if (observer) observer.disconnect()
-})
+onUnmounted(() => observer?.disconnect())
 
 watch(sentinel, () => observeSentinel())
 
 function observeSentinel() {
   if (!observer) return
   observer.disconnect()
-  if (sentinel.value) {
-    observer.observe(sentinel.value)
-  }
+  if (sentinel.value) observer.observe(sentinel.value)
 }
 
 async function loadStats() {
@@ -172,3 +164,20 @@ async function refresh() {
   await Promise.all([reset(), loadStats()])
 }
 </script>
+
+<style scoped>
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 22px 0 8px;
+}
+
+.end-note {
+  text-align: center;
+  padding: 22px 0 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+</style>

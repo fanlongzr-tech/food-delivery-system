@@ -1,164 +1,180 @@
 <template>
-  <div class="page page-narrow">
-    <PageSkeleton v-if="loading" variant="detail" />
+  <div class="page">
+    <div class="wrap page--narrow">
+      <PageSkeleton v-if="loading" variant="detail" :count="4" />
 
-    <template v-else-if="order">
-      <div class="detail-head">
-        <div>
-          <el-button text @click="router.push('/orders')">← Back to orders</el-button>
-          <h2 style="margin-top: 6px">{{ order.number }}</h2>
-          <div class="muted" style="font-size: 13px">{{ formatTime(order.orderTime) }}</div>
-        </div>
-        <div class="row">
-          <StatusTag :status="order.status" />
-          <el-button text @click="load">Refresh</el-button>
-        </div>
-      </div>
-
-      <el-steps
-        :active="timelineActive"
-        finish-status="success"
-        :process-status="order.status === 6 ? 'error' : 'process'"
-        align-center
-        class="order-steps"
-      >
-        <el-step v-for="step in steps" :key="step" :title="step" />
-      </el-steps>
-
-      <div v-if="order.status === 6" class="cancel-banner">
-        <strong class="cancel-label">Cancelled.</strong>
-        <span class="muted">
-          {{ order.cancelReason || order.rejectionReason || 'This order was cancelled.' }}
-        </span>
-      </div>
-
-      <div class="detail-grid">
-        <div class="panel">
-          <div class="panel-title">Items</div>
-          <div v-for="item in order.items" :key="item.id" class="item-line">
-            <FoodThumb :name="item.name" :seed="item.dishId || item.setmealId || item.id" />
-            <div style="flex: 1; min-width: 0">
-              <div style="font-weight: 700">{{ item.name }}</div>
-              <div class="muted" style="font-size: 12px">
-                {{ item.dishFlavor || 'No options' }} · {{ money(item.amount) }} × {{ item.number }}
-              </div>
-            </div>
-            <span class="price">{{ money(item.subtotal) }}</span>
+      <template v-else-if="order">
+        <div class="detail-head">
+          <div>
+            <router-link to="/orders" class="btn btn--text">← All orders</router-link>
+            <h1>{{ order.number }}</h1>
+            <p class="muted small">Placed {{ formatTime(order.orderTime) }}</p>
           </div>
-
-          <div class="summary-row" style="margin-top: 10px">
-            <span>Items</span>
-            <span>{{ money(itemsTotal) }}</span>
-          </div>
-          <div class="summary-row">
-            <span>Packaging</span>
-            <span>{{ money(order.packAmount) }}</span>
-          </div>
-          <div class="summary-total">
-            <span>Total</span>
-            <span class="price">{{ money(order.amount) }}</span>
-          </div>
-
-          <div class="detail-actions">
-            <el-button v-if="order.status === 1" type="primary" :loading="acting" @click="pay">
-              Pay now
-            </el-button>
-            <el-button
-              v-if="order.status === 1 || order.status === 2"
-              :loading="acting"
-              @click="cancel"
-            >
-              Cancel order
-            </el-button>
-            <el-button v-if="order.status === 2" text @click="router.push('/orders')">
-              Waiting for the merchant to accept
-            </el-button>
+          <div class="page-head__aside">
+            <StatusTag :status="order.status" />
+            <button type="button" class="btn btn--quiet btn--small" @click="load">Refresh</button>
           </div>
         </div>
 
-        <div>
-          <div class="panel">
-            <div class="panel-title">Delivery</div>
-            <div class="info-list">
-              <div class="info-row">
-                <span>Recipient</span>
-                <strong>{{ order.consignee }}</strong>
+        <ol class="timeline" aria-label="Order progress">
+          <li
+            v-for="(step, index) in steps"
+            :key="step"
+            class="timeline__step"
+            :class="{
+              'is-done': order.status !== 6 && index < timelineActive,
+              'is-current': order.status !== 6 && index === timelineActive
+            }"
+          >
+            <span>{{ String(index + 1).padStart(2, '0') }}</span>
+            {{ step }}
+          </li>
+        </ol>
+
+        <div v-if="order.status === 6" class="cancel-note">
+          <strong>Cancelled.</strong>
+          <span>{{ order.cancelReason || order.rejectionReason || 'This order was cancelled.' }}</span>
+        </div>
+
+        <div class="detail-layout">
+          <div>
+            <section class="panel">
+              <div class="panel__head">
+                <h3>On the docket</h3>
+                <span class="muted small">{{ plural(order.items?.length || 0, 'line') }}</span>
               </div>
-              <div class="info-row">
-                <span>Phone</span>
-                <span>{{ order.phone }}</span>
+
+              <div v-for="item in order.items" :key="item.id" class="checkout-item">
+                <FoodThumb :name="item.name" :src="dishPhoto(item.name)" />
+                <div>
+                  <div class="checkout-item__name">{{ item.name }}</div>
+                  <div class="checkout-item__meta">
+                    {{ item.dishFlavor || 'No options' }} · {{ money(item.amount) }} ×
+                    {{ item.number }}
+                  </div>
+                </div>
+                <span class="money">{{ money(item.subtotal) }}</span>
               </div>
-              <div class="info-row" style="display: block">
-                <span>Address</span>
-                <div style="margin-top: 4px">{{ order.address }}</div>
+
+              <div class="detail-totals">
+                <div>
+                  <span>Items</span>
+                  <span>{{ money(itemsTotal) }}</span>
+                </div>
+                <div>
+                  <span>Packaging</span>
+                  <span>{{ money(order.packAmount) }}</span>
+                </div>
+                <div class="detail-totals__grand">
+                  <span>Total</span>
+                  <strong>{{ money(order.amount) }}</strong>
+                </div>
               </div>
-              <div class="info-row">
-                <span>Tableware</span>
-                <span>{{ order.tablewareNumber }}</span>
+
+              <div v-if="order.status === 1 || order.status === 2" class="detail-actions">
+                <button
+                  v-if="order.status === 1"
+                  type="button"
+                  class="btn btn--primary"
+                  :disabled="acting"
+                  @click="pay"
+                >
+                  {{ acting ? 'Working…' : 'Pay now' }}
+                </button>
+                <button type="button" class="btn btn--quiet" :disabled="acting" @click="cancel">
+                  Cancel order
+                </button>
+                <p v-if="order.status === 2" class="small muted" style="flex-basis: 100%">
+                  The kitchen has the ticket and will accept it shortly.
+                </p>
               </div>
-              <div v-if="order.remark" class="info-row" style="display: block">
-                <span>Remark</span>
-                <div style="margin-top: 4px">{{ order.remark }}</div>
-              </div>
-            </div>
+            </section>
           </div>
 
-          <div class="panel">
-            <div class="panel-title">Payment</div>
-            <div class="info-list">
-              <div class="info-row">
-                <span>Status</span>
-                <span>{{ payLabel }}</span>
-              </div>
-              <div class="info-row">
-                <span>Paid at</span>
-                <span>{{ formatTime(order.checkoutTime) }}</span>
-              </div>
-              <div class="info-row">
-                <span>Order number</span>
-                <span style="font-family: monospace; font-size: 12px">{{ order.number }}</span>
-              </div>
-            </div>
+          <div>
+            <section class="panel">
+              <div class="panel__head"><h3>Delivery</h3></div>
+              <dl class="info-list">
+                <div class="info-row">
+                  <dt>Recipient</dt>
+                  <dd>{{ order.consignee }}</dd>
+                </div>
+                <div class="info-row">
+                  <dt>Phone</dt>
+                  <dd>{{ order.phone }}</dd>
+                </div>
+                <div class="info-row">
+                  <dt>Address</dt>
+                  <dd>{{ order.address }}</dd>
+                </div>
+                <div class="info-row">
+                  <dt>Tableware</dt>
+                  <dd>{{ order.tablewareNumber }} {{ order.tablewareNumber === 1 ? 'set' : 'sets' }}</dd>
+                </div>
+                <div v-if="order.remark" class="info-row">
+                  <dt>Remark</dt>
+                  <dd>{{ order.remark }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head"><h3>Payment</h3></div>
+              <dl class="info-list">
+                <div class="info-row">
+                  <dt>Status</dt>
+                  <dd>{{ payLabel }}</dd>
+                </div>
+                <div class="info-row">
+                  <dt>Paid at</dt>
+                  <dd>{{ formatTime(order.checkoutTime) }}</dd>
+                </div>
+                <div class="info-row">
+                  <dt>Order number</dt>
+                  <dd class="mono">{{ order.number }}</dd>
+                </div>
+              </dl>
+            </section>
           </div>
         </div>
-      </div>
-    </template>
-
-    <EmptyState
-      v-else
-      class="surface"
-      title="Order not found"
-      description="It may belong to another account or no longer exist."
-    >
-      <template #actions>
-        <el-button type="primary" @click="router.push('/orders')">Back to orders</el-button>
       </template>
-    </EmptyState>
+
+      <EmptyState
+        v-else
+        title="Order not found"
+        description="It may belong to another account, or it no longer exists."
+      >
+        <template #actions>
+          <router-link to="/orders" class="btn btn--primary">Back to your orders</router-link>
+        </template>
+      </EmptyState>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { cancelOrder, getOrder, payOrder } from '@/api/user'
-import { formatTime, money } from '@/utils/format'
+import { promptDialog } from '@/utils/dialog'
+import { formatTime, money, plural } from '@/utils/format'
+import { dishPhoto } from '@/utils/photos'
+import { toast } from '@/utils/toast'
 
 const route = useRoute()
-const router = useRouter()
 const order = ref(null)
 const loading = ref(true)
 const acting = ref(false)
 
-const steps = ['Placed', 'Paid', 'Accepted', 'Delivering', 'Completed']
+const steps = ['Placed', 'Paid', 'Accepted', 'On the road', 'Completed']
 
 const timelineActive = computed(() => {
-  if (!order.value || order.value.status === 6) return 0
-  return Math.min(order.value.status, 5)
+  if (!order.value || order.value.status === 6) return -1
+  return Math.min(order.value.status, 5) - 1
 })
 
 const itemsTotal = computed(() =>
@@ -189,40 +205,33 @@ async function pay() {
   acting.value = true
   try {
     await payOrder(order.value.id)
-    ElMessage.success('Payment complete')
+    toast.success('Payment complete')
     await load()
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     acting.value = false
   }
 }
 
 async function cancel() {
-  let reason
-  try {
-    const response = await ElMessageBox.prompt(
-      'Cancelling before acceptance restores the stock immediately. Tell the kitchen why (optional).',
-      'Cancel order',
-      {
-        inputValue: 'Cancelled by customer',
-        inputValidator: (value) => !value || value.length <= 100 || 'Max 100 characters',
-        confirmButtonText: 'Cancel order',
-        cancelButtonText: 'Keep it',
-        type: 'warning'
-      }
-    )
-    reason = response.value
-  } catch {
-    return
-  }
+  const reason = await promptDialog({
+    title: 'Cancel this order?',
+    message:
+      'Before the kitchen accepts it, cancelling puts the stock back immediately. After that, the kitchen has to decide.',
+    value: 'Cancelled by customer',
+    confirmText: 'Cancel order',
+    cancelText: 'Keep it',
+    danger: true
+  })
+  if (reason === null) return
   acting.value = true
   try {
-    await cancelOrder(order.value.id, reason?.trim() || 'Cancelled by customer')
-    ElMessage.success('Order cancelled')
+    await cancelOrder(order.value.id, reason.trim() || 'Cancelled by customer')
+    toast.success('Order cancelled')
     await load()
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     acting.value = false
   }
@@ -230,20 +239,33 @@ async function cancel() {
 </script>
 
 <style scoped>
-.order-steps {
-  margin: 18px 0 24px;
+.detail-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
 }
 
-@media (max-width: 640px) {
-  .order-steps :deep(.el-step__title) {
-    font-size: 10px;
-    line-height: 1.35;
-  }
+.detail-totals > div {
+  display: flex;
+  justify-content: space-between;
+}
 
-  .order-steps :deep(.el-step__icon) {
-    width: 22px;
-    height: 22px;
-    font-size: 11px;
-  }
+.detail-totals__grand {
+  align-items: baseline;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+.detail-totals__grand strong {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 600;
 }
 </style>

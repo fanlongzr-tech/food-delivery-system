@@ -1,111 +1,47 @@
+/* Kowloon Bites — one system: rice paper, ink, lacquer.
+   No gradients, no glass, no rounded "app card" look. */
 :root {
-  /* Meituan-style brand palette: yellow + black, red price accents. */
-  --brand: #ffd100;
-  --brand-strong: #f0c000;
-  --brand-dark: #1a1a1a;
-  --brand-soft: #fff7cc;
-  --ink: #1a1a1a;
-  --ink-2: #333333;
-  --muted: #7a7a7a;
-  --bg: #f4f4f4;
-  --card: #ffffff;
-  --line: #eeeeee;
-  --line-strong: #e0e0e0;
-  --price: #ff3b30;
-  --success: #00b578;
-  --danger: #ff3b30;
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 18px;
-  --header-h: 64px;
-  --tab-h: 58px;
-  --header-bg: #ffd100;
-  --header-ink: #1a1a1a;
-  --header-sub: rgba(26, 26, 26, 0.62);
-  --header-chip-bg: rgba(255, 255, 255, 0.82);
-  --header-chip-ink: #1a1a1a;
-  --header-chip-line: rgba(26, 26, 26, 0.1);
-  --brand-mark-bg: #1a1a1a;
-  --brand-mark-ink: #ffd100;
-  --topbar-bg: rgba(255, 255, 255, 0.94);
-  --tabbar-bg: rgba(255, 255, 255, 0.98);
-  --login-glow-1: #ffe45c;
-  --login-glow-2: #ffd100;
-  --float-cart-bg: #1f1f1f;
-  --float-cart-ink: #ffffff;
-  --float-cart-muted: rgba(255, 255, 255, 0.6);
+  --paper: #f4efe4;
+  --paper-deep: #eae2d2;
+  --paper-soft: #f0e9db;
+  --card: #fbf8f1;
 
-  --el-color-primary: #ffd100;
-  --el-color-primary-light-3: #ffe14d;
-  --el-color-primary-light-5: #ffe980;
-  --el-color-primary-light-7: #fff2b3;
-  --el-color-primary-light-8: #fff6cc;
-  --el-color-primary-light-9: #fffbe6;
-  --el-color-primary-dark-2: #e6bc00;
-  --el-border-radius-base: 10px;
-  --el-font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
-}
+  --ink: #17130e;
+  --ink-2: #3c342b;
+  --muted: #786d5e;
+  --faint: #9a8f7e;
 
-/* Element Plus ships its own :root defaults; this higher-specificity block keeps the brand yellow. */
-html:root {
-  --el-color-primary: #ffd100;
-  --el-color-primary-light-3: #ffe14d;
-  --el-color-primary-light-5: #ffe980;
-  --el-color-primary-light-7: #fff2b3;
-  --el-color-primary-light-8: #fff6cc;
-  --el-color-primary-light-9: #fffbe6;
-  --el-color-primary-dark-2: #e6bc00;
-}
+  --line: #d9cfbd;
+  --line-soft: #e6ddcb;
+  --line-strong: #bfb2a0;
 
-html.dark {
-  --brand: #ffd100;
-  --brand-strong: #e6bc00;
-  --brand-dark: #ffd100;
-  --brand-soft: #3a3200;
-  --ink: #f5f5f5;
-  --ink-2: #d9d9d9;
-  --muted: #9e9e9e;
-  --bg: #121212;
-  --card: #1e1e1e;
-  --line: #2c2c2c;
-  --line-strong: #3a3a3a;
-  --price: #ff6b6b;
-  --success: #37b26c;
-  --danger: #ff6b6b;
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --header-bg: #1f1f1f;
-  --header-ink: #ffd100;
-  --header-sub: rgba(255, 209, 0, 0.62);
-  --header-chip-bg: rgba(255, 255, 255, 0.08);
-  --header-chip-ink: #ffd100;
-  --header-chip-line: rgba(255, 255, 255, 0.12);
-  --brand-mark-bg: #ffd100;
-  --brand-mark-ink: #1a1a1a;
-  --topbar-bg: rgba(18, 18, 18, 0.94);
-  --tabbar-bg: rgba(24, 24, 24, 0.98);
-  --login-glow-1: #332b00;
-  --login-glow-2: #1f1f1f;
-  --float-cart-bg: #2a2a2a;
-  --float-cart-ink: #ffffff;
-  --float-cart-muted: rgba(255, 255, 255, 0.55);
+  --lacquer: #a32b22;
+  --lacquer-deep: #7c1f17;
+  --lacquer-soft: #f3e1da;
 
-  --el-color-primary: #ffd100;
-  --el-color-primary-light-3: #ccaa00;
-  --el-color-primary-light-5: #998000;
-  --el-color-primary-light-7: #665500;
-  --el-color-primary-light-8: #4d4000;
-  --el-color-primary-light-9: #332b00;
-  --el-color-primary-dark-2: #ffdb33;
-  --el-bg-color: #1e1e1e;
-  --el-bg-color-overlay: #262626;
-  --el-fill-color-blank: #1e1e1e;
-  --el-text-color-primary: #f5f5f5;
-  --el-text-color-regular: #d9d9d9;
-  --el-border-color: #333333;
-  --el-border-color-light: #2c2c2c;
-  --el-border-color-lighter: #262626;
-  --el-mask-color: rgba(0, 0, 0, 0.7);
+  --brass: #a1814a;
+  --jade: #2f5d4e;
+  --jade-soft: #e2ebe4;
+  --amber: #8a5f17;
+  --amber-soft: #f4e8d2;
+  --sky: #35566e;
+  --sky-soft: #e2e9ee;
+
+  --font-display: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'STSong', 'SimSun',
+    Georgia, serif;
+  --font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Hiragino Sans GB', 'Noto Sans CJK SC',
+    'Microsoft YaHei', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --wrap: 1200px;
+  --gutter: 28px;
+  --header-h: 70px;
+
+  --r-xs: 2px;
+  --r-sm: 3px;
+  --r-md: 6px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 160ms;
+  --slow: 520ms;
 }

@@ -1,71 +1,76 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Live snapshot</div>
-        <h2>Today at a glance</h2>
+        <h1>Today at a glance</h1>
+        <p class="console-head__sub">A live read of the pass — orders, money and the queue.</p>
       </div>
-      <el-button text :loading="loading" @click="load">Refresh</el-button>
+      <div class="console-head__actions">
+        <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="load">
+          Refresh
+        </button>
+      </div>
     </div>
 
-    <PageSkeleton v-if="loading" variant="detail" />
+    <PageSkeleton v-if="loading" :count="3" />
 
     <template v-else>
       <div class="stat-grid">
-        <div class="stat-card accent">
-          <div class="stat-label">Today orders</div>
-          <div class="stat-value">{{ stats.todayOrders }}</div>
-          <div class="stat-note">Created since midnight</div>
+        <div class="stat-block">
+          <span class="stat-block__label">Orders today</span>
+          <strong class="stat-block__value">{{ stats.todayOrders }}</strong>
+          <span class="stat-block__note">Created since midnight</span>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Revenue today</div>
-          <div class="stat-value">{{ money(stats.todayRevenue) }}</div>
-          <div class="stat-note">Paid orders, not cancelled</div>
+        <div class="stat-block">
+          <span class="stat-block__label">Revenue today</span>
+          <strong class="stat-block__value">{{ money(stats.todayRevenue) }}</strong>
+          <span class="stat-block__note">Paid, not cancelled</span>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Awaiting acceptance</div>
-          <div class="stat-value">{{ stats.pendingOrders }}</div>
-          <div class="stat-note">Status 2 queue</div>
+        <div class="stat-block">
+          <span class="stat-block__label">Awaiting acceptance</span>
+          <strong class="stat-block__value">{{ stats.pendingOrders }}</strong>
+          <span class="stat-block__note">Status 2 queue</span>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-title">Top dishes · last 30 days</div>
-        <SalesBarChart v-if="topRows.length" :rows="topRows" metric="quantity" :height="280" />
-        <EmptyState
-          v-else
-          title="No completed sales yet"
-          description="Completed orders will populate this chart."
-        />
-      </div>
+      <section class="block">
+        <div class="block__head">
+          <h3>Top dishes · last 30 days</h3>
+          <span class="micro muted">Units sold</span>
+        </div>
+        <SalesBarChart v-if="topRows.length" :rows="topRows" metric="quantity" :height="270" />
+        <p v-else class="console-empty">No completed sales yet. Complete an order to fill this chart.</p>
+      </section>
 
-      <div class="panel">
-        <div class="panel-title">Daily sales snapshot</div>
-        <p class="admin-note">
-          Rebuilds <code>daily_sales_summary</code> with <code>INSERT ... ON DUPLICATE KEY UPDATE</code>.
-          Use it after completing orders, then compare live and pre-aggregated queries on the Sales page.
+      <section class="block">
+        <div class="block__head">
+          <h3>Daily summary</h3>
+          <span class="micro muted">daily_sales_summary</span>
+        </div>
+        <p class="block__note">
+          Rebuilds the pre-aggregated table with <code>INSERT … ON DUPLICATE KEY UPDATE</code>. Run
+          it after completing orders, then compare live and pre-aggregated queries on the sales page.
         </p>
-        <div class="row" style="margin-top: 12px; flex-wrap: wrap">
-          <el-button :loading="refreshing" @click="doRefresh">Refresh daily_sales_summary</el-button>
-          <el-button text @click="router.push('/admin/orders')">Open order board →</el-button>
-          <el-button text @click="router.push('/admin/sales')">Sales &amp; EXPLAIN →</el-button>
+        <div class="row" style="margin-top: 16px; flex-wrap: wrap">
+          <button type="button" class="btn btn--quiet btn--small" :disabled="refreshing" @click="doRefresh">
+            {{ refreshing ? 'Rebuilding…' : 'Rebuild summary' }}
+          </button>
+          <router-link to="/admin/orders" class="btn btn--text">Open the order board →</router-link>
+          <router-link to="/admin/sales" class="btn btn--text">Sales &amp; query plans →</router-link>
         </div>
-      </div>
+      </section>
     </template>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import EmptyState from '@/components/EmptyState.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import SalesBarChart from '@/components/SalesBarChart.vue'
 import { getDailySales, getDashboard, refreshSales } from '@/api/admin'
 import { money } from '@/utils/format'
+import { toast } from '@/utils/toast'
 
-const router = useRouter()
 const loading = ref(true)
 const refreshing = ref(false)
 const stats = reactive({ todayOrders: 0, todayRevenue: 0, pendingOrders: 0 })
@@ -98,9 +103,9 @@ async function doRefresh() {
   refreshing.value = true
   try {
     const rows = await refreshSales()
-    ElMessage.success(`daily_sales_summary refreshed (${rows} rows)`)
+    toast.success(`Summary rebuilt · ${rows} rows`)
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     refreshing.value = false
   }

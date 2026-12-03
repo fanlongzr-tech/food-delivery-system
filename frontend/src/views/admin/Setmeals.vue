@@ -1,137 +1,168 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Menu</div>
-        <h2>Setmeals</h2>
+        <h1>Combos</h1>
+        <p class="console-head__sub">A combo is a price for two dishes. Build it from the menu below.</p>
       </div>
-      <el-button type="primary" @click="openCreate">New setmeal</el-button>
+      <div class="console-head__actions">
+        <button type="button" class="btn btn--primary btn--small" @click="openCreate">New combo</button>
+      </div>
     </div>
 
-    <div class="admin-toolbar">
-      <el-input
+    <div class="toolbar">
+      <input
         v-model="keyword"
+        class="input"
         placeholder="Search by name prefix"
-        clearable
-        style="width: 240px"
+        aria-label="Search combos"
         @keyup.enter="load"
       />
-      <el-select v-model="categoryId" placeholder="All categories" clearable style="width: 190px">
-        <el-option
-          v-for="category in categories"
-          :key="category.id"
-          :label="category.name"
-          :value="category.id"
-        />
-      </el-select>
-      <el-button @click="load">Search</el-button>
-      <el-button text @click="resetFilters">Reset</el-button>
+      <select v-model="categoryId" class="select" aria-label="Filter by category" @change="load">
+        <option :value="null">All categories</option>
+        <option v-for="category in categories" :key="category.id" :value="category.id">
+          {{ category.name }}
+        </option>
+      </select>
+      <button type="button" class="btn btn--quiet btn--small" @click="load">Search</button>
+      <button type="button" class="btn btn--text" @click="resetFilters">Reset</button>
       <span class="spacer"></span>
-      <el-button text :loading="loading" @click="load">Refresh</el-button>
+      <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="load">
+        Refresh
+      </button>
     </div>
 
-    <PageSkeleton v-if="loading" variant="table" :count="6" />
+    <PageSkeleton v-if="loading" variant="table" :count="5" />
 
-    <div v-else class="table-card">
-      <el-table :data="setmeals" row-key="id" style="width: 100%">
-        <template #empty>
-          <EmptyState
-            title="No combos found"
-            description="Adjust the filters or create a new combo."
-          >
-            <template #actions>
-              <el-button type="primary" @click="openCreate">New combo</el-button>
-            </template>
-          </EmptyState>
-        </template>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="name" label="Setmeal" min-width="180" />
-        <el-table-column label="Category" width="160">
-          <template #default="{ row }">{{ categoryName(row.categoryId) }}</template>
-        </el-table-column>
-        <el-table-column label="Price" width="100">
-          <template #default="{ row }"><span class="price">{{ money(row.price) }}</span></template>
-        </el-table-column>
-        <el-table-column prop="stock" label="Stock" width="90" />
-        <el-table-column label="Status" width="110">
-          <template #default="{ row }">
-            <el-switch :model-value="row.status === 1" @change="(value) => toggleStatus(row, value)" />
-          </template>
-        </el-table-column>
-        <el-table-column label="Actions" width="150" fixed="right">
-          <template #default="{ row }">
-            <el-button text size="small" @click="openEdit(row)">Edit</el-button>
-            <el-button text type="danger" size="small" @click="remove(row)">Delete</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
-
-    <el-dialog v-model="dialog.visible" :title="dialog.editing ? 'Edit setmeal' : 'New setmeal'" width="min(760px, 94vw)">
-      <el-form label-position="top">
-        <div class="form-grid">
-          <el-form-item label="Name">
-            <el-input v-model="form.name" maxlength="64" />
-          </el-form-item>
-          <el-form-item label="Category">
-            <el-select v-model="form.categoryId" style="width: 100%">
-              <el-option
-                v-for="category in categories"
-                :key="category.id"
-                :label="category.name"
-                :value="category.id"
+    <div v-else class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width: 64px">ID</th>
+            <th>Combo</th>
+            <th style="width: 170px">Category</th>
+            <th class="num" style="width: 100px">Price</th>
+            <th class="num" style="width: 90px">Stock</th>
+            <th style="width: 110px">On sale</th>
+            <th style="width: 130px; text-align: right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in setmeals" :key="row.id">
+            <td class="mono muted">{{ row.id }}</td>
+            <td>
+              <div class="cell-name">
+                <strong>{{ row.name }}</strong>
+                <span>{{ row.description }}</span>
+              </div>
+            </td>
+            <td class="muted">{{ categoryName(row.categoryId) }}</td>
+            <td class="num money">{{ money(row.price) }}</td>
+            <td class="num" :class="{ low: row.stock <= 5 }">{{ row.stock }}</td>
+            <td>
+              <AppSwitch
+                :model-value="row.status === 1"
+                :label="`${row.name} on sale`"
+                @update:model-value="(value) => toggleStatus(row, value)"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="Price">
-            <el-input-number v-model="form.price" :min="0" :precision="2" :step="1" style="width: 100%" />
-          </el-form-item>
-          <el-form-item label="Stock">
-            <el-input-number v-model="form.stock" :min="0" :max="999999" style="width: 100%" />
-          </el-form-item>
-          <el-form-item label="On sale">
-            <el-switch v-model="form.status" />
-          </el-form-item>
-        </div>
-        <el-form-item label="Image filename / URL">
-          <el-input v-model="form.image" maxlength="255" />
-        </el-form-item>
-        <el-form-item label="Description">
-          <el-input v-model="form.description" type="textarea" :rows="2" maxlength="255" show-word-limit />
-        </el-form-item>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button type="button" @click="openEdit(row)">Edit</button>
+                <button type="button" class="is-danger" @click="remove(row)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="!setmeals.length">
+            <td colspan="7">
+              <p class="console-empty">No combos yet. Build one from two dishes on the menu.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-        <div class="panel-title" style="margin-top: 8px">Composition</div>
-        <div
-          v-for="(item, index) in form.dishes"
-          :key="index"
-          class="row"
-          style="margin-bottom: 8px"
-        >
-          <el-select v-model="item.dishId" filterable placeholder="Choose a dish" style="flex: 1">
-            <el-option
-              v-for="dish in dishes"
-              :key="dish.id"
-              :label="`${dish.name} · ${money(dish.price)}`"
-              :value="dish.id"
-            />
-          </el-select>
-          <el-input-number v-model="item.copies" :min="1" :max="99" />
-          <el-button text type="danger" @click="form.dishes.splice(index, 1)">Remove</el-button>
+    <AppModal v-model="dialog.visible" :title="dialog.editing ? 'Edit combo' : 'New combo'" wide>
+      <form class="form-stack" @submit.prevent="save">
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Name</span>
+            <input v-model="form.name" class="input" maxlength="64" />
+          </label>
+          <label class="field">
+            <span class="field-label">Category</span>
+            <select v-model.number="form.categoryId" class="select">
+              <option v-for="category in categories" :key="category.id" :value="category.id">
+                {{ category.name }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Price (¥)</span>
+            <input v-model.number="form.price" class="input" type="number" min="0" step="0.5" />
+          </label>
+          <label class="field">
+            <span class="field-label">Stock</span>
+            <input v-model.number="form.stock" class="input" type="number" min="0" max="999999" />
+          </label>
         </div>
-        <el-button text @click="addDishRow">+ Add dish</el-button>
-      </el-form>
+
+        <div class="field">
+          <span class="field-label">On sale</span>
+          <AppSwitch v-model="form.status" />
+        </div>
+
+        <label class="field">
+          <span class="field-label">Description</span>
+          <textarea v-model="form.description" class="textarea" maxlength="255" rows="2"></textarea>
+        </label>
+
+        <div class="compose">
+          <div class="compose__head">
+            <span class="field-label">Composition</span>
+            <button type="button" class="btn btn--text" @click="addDishRow">+ Add a dish</button>
+          </div>
+
+          <div v-for="(item, index) in form.dishes" :key="index" class="compose__row">
+            <select v-model.number="item.dishId" class="select" aria-label="Dish">
+              <option :value="null" disabled>Choose a dish</option>
+              <option v-for="dish in dishes" :key="dish.id" :value="dish.id">
+                {{ dish.name }} · {{ money(dish.price) }}
+              </option>
+            </select>
+            <input
+              v-model.number="item.copies"
+              class="input compose__copies"
+              type="number"
+              min="1"
+              max="99"
+              aria-label="Copies"
+            />
+            <button type="button" class="btn btn--text" @click="form.dishes.splice(index, 1)">
+              Remove
+            </button>
+          </div>
+
+          <p v-if="!form.dishes.length" class="form-note">
+            A combo needs at least one dish. Add one above.
+          </p>
+        </div>
+      </form>
+
       <template #footer>
-        <el-button @click="dialog.visible = false">Cancel</el-button>
-        <el-button type="primary" :loading="dialog.saving" @click="save">Save</el-button>
+        <button type="button" class="btn btn--quiet" @click="dialog.visible = false">Cancel</button>
+        <button type="button" class="btn btn--primary" :disabled="dialog.saving" @click="save">
+          {{ dialog.saving ? 'Saving…' : 'Save combo' }}
+        </button>
       </template>
-    </el-dialog>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import EmptyState from '@/components/EmptyState.vue'
+import AppModal from '@/components/AppModal.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createSetmeal,
@@ -143,7 +174,9 @@ import {
   updateSetmeal,
   updateSetmealStatus
 } from '@/api/admin'
+import { confirmDialog } from '@/utils/dialog'
 import { money } from '@/utils/format'
+import { toast } from '@/utils/toast'
 
 const setmeals = ref([])
 const categories = ref([])
@@ -153,8 +186,15 @@ const keyword = ref('')
 const categoryId = ref(null)
 const dialog = reactive({ visible: false, editing: false, saving: false })
 const form = reactive({
-  id: null, name: '', categoryId: null, price: 0, stock: 100,
-  image: '', description: '', status: true, dishes: []
+  id: null,
+  name: '',
+  categoryId: null,
+  price: 0,
+  stock: 100,
+  image: '',
+  description: '',
+  status: true,
+  dishes: []
 })
 
 const categoryMap = computed(() => new Map(categories.value.map((item) => [item.id, item.name])))
@@ -210,8 +250,14 @@ function addDishRow() {
 
 function openCreate() {
   Object.assign(form, {
-    id: null, name: '', categoryId: categories.value[0]?.id || null, price: 0,
-    stock: 100, image: '', description: '', status: true,
+    id: null,
+    name: '',
+    categoryId: categories.value[0]?.id || null,
+    price: 0,
+    stock: 100,
+    image: '',
+    description: '',
+    status: true,
     dishes: [{ dishId: null, copies: 1 }]
   })
   dialog.editing = false
@@ -235,18 +281,18 @@ async function openEdit(row) {
     dialog.editing = true
     dialog.visible = true
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   }
 }
 
 async function save() {
   if (!form.name.trim() || !form.categoryId) {
-    ElMessage.warning('Name and category are required')
+    toast.warning('A combo needs a name and a category')
     return
   }
-  const dishesPayload = form.dishes.filter((item) => item.dishId)
-  if (dishesPayload.length === 0) {
-    ElMessage.warning('Add at least one dish to the setmeal')
+  const chosen = form.dishes.filter((item) => item.dishId)
+  if (!chosen.length) {
+    toast.warning('Add at least one dish to the combo')
     return
   }
   dialog.saving = true
@@ -259,18 +305,15 @@ async function save() {
       image: form.image,
       description: form.description,
       status: form.status ? 1 : 0,
-      dishes: dishesPayload
+      dishes: chosen
     }
-    if (dialog.editing) {
-      await updateSetmeal(form.id, payload)
-    } else {
-      await createSetmeal(payload)
-    }
+    if (dialog.editing) await updateSetmeal(form.id, payload)
+    else await createSetmeal(payload)
     dialog.visible = false
-    ElMessage.success('Setmeal saved')
+    toast.success('Combo saved')
     await load()
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     dialog.saving = false
   }
@@ -279,26 +322,60 @@ async function save() {
 async function toggleStatus(row, enabled) {
   try {
     await updateSetmealStatus(row.id, enabled ? 1 : 0)
-    ElMessage.success(enabled ? 'Setmeal is on sale' : 'Setmeal is off sale')
+    row.status = enabled ? 1 : 0
+    toast.success(enabled ? 'Combo is on sale' : 'Combo is off sale')
   } catch {
-    // Interceptor shows the message.
-  } finally {
     await load()
   }
 }
 
 async function remove(row) {
+  const confirmed = await confirmDialog({
+    title: `Delete “${row.name}”?`,
+    message: 'Combos referenced by orders cannot be deleted.',
+    confirmText: 'Delete',
+    cancelText: 'Keep',
+    danger: true
+  })
+  if (!confirmed) return
   try {
-    await ElMessageBox.confirm(
-      `Delete "${row.name}"? Setmeals referenced by orders cannot be deleted.`,
-      'Delete setmeal',
-      { confirmButtonText: 'Delete', cancelButtonText: 'Keep', type: 'warning' }
-    )
     await deleteSetmeal(row.id)
-    ElMessage.success('Setmeal deleted')
+    toast.success('Combo deleted')
     await load()
   } catch {
-    // Cancelled or failed.
+    /* reported by the request layer */
   }
 }
 </script>
+
+<style scoped>
+.compose {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.compose__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compose__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.compose__copies {
+  text-align: center;
+}
+
+.low {
+  color: var(--lacquer);
+}
+</style>

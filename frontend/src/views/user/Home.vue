@@ -1,191 +1,220 @@
 <template>
-  <div class="page">
-    <section class="shop-card">
-      <div class="shop-logo">KB</div>
-      <div class="shop-main">
-        <div class="shop-title-row">
-          <h1>Kowloon Bites</h1>
-          <span class="shop-open">Open</span>
+  <div>
+    <section class="hero">
+      <div class="hero__inner">
+        <div class="hero__copy" data-enter>
+          <p class="eyebrow">Sham Shui Po · Hong Kong</p>
+          <h1>Sichuan fire,<br /><em>Hong Kong<br />hours.</em></h1>
+          <p class="hero__lede">
+            Kung pao from a hot wok, mapo tofu from a clay pot, and lemon tea brewed the way this
+            city drinks it. A short menu, cooked when the ticket prints.
+          </p>
+          <div class="hero__actions">
+            <a href="#menu" class="btn btn--primary">Start an order</a>
+            <router-link to="/orders" class="btn btn--quiet">Track an order</router-link>
+          </div>
+          <dl class="hero__facts">
+            <div>
+              <dt>On the menu</dt>
+              <dd>{{ plural(dishCount, 'dish') }} · {{ plural(setmealCount, 'combo') }}</dd>
+            </div>
+            <div>
+              <dt>Kitchen</dt>
+              <dd data-assumed="hours">11:00 – 21:30</dd>
+            </div>
+            <div>
+              <dt>Delivery</dt>
+              <dd>About 30 min</dd>
+            </div>
+          </dl>
         </div>
-        <div class="shop-meta">
-          <span class="shop-rating">★ 4.8</span>
-          <span>1.2k+ sold</span>
-          <span>30 min</span>
-          <span>Min. ¥20</span>
-        </div>
-        <div class="shop-promos">
-          <span class="shop-promo">¥5 off ¥30</span>
-          <span class="shop-promo">Free delivery over ¥50</span>
-          <span class="shop-promo">New customer deal</span>
-        </div>
+        <figure class="hero__photo">
+          <img
+            src="/photos/hero-window.jpg"
+            alt="Roast ducks and char siu hanging in a siu mei window in Sham Shui Po"
+            fetchpriority="high"
+          />
+        </figure>
       </div>
-      <div class="shop-counts">
-        <div>
-          <strong>{{ dishCount }}</strong
-          ><span>dishes</span>
-        </div>
-        <div>
-          <strong>{{ setmealCount }}</strong
-          ><span>combos</span>
-        </div>
-        <div>
-          <strong>{{ categories.length }}</strong
-          ><span>sections</span>
+    </section>
+
+    <section id="menu" class="section menu-section">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">The menu</p>
+          <h2>{{ plural(dishCount, 'dish') }}, one fire.</h2>
+          <p class="section-note">
+            Everything is priced and stock-checked by the server when you place the order. Combos
+            are built from the same dishes, so the kitchen never runs a separate line.
+          </p>
+        </header>
+
+        <div class="menu-layout">
+          <nav v-if="categories.length" class="menu-rail" aria-label="Menu sections">
+            <button
+              v-for="category in categories"
+              :key="category.id"
+              type="button"
+              :class="{ 'is-active': activeCategory === category.id }"
+              @click="scrollTo(category.id)"
+            >
+              <span>{{ category.name }}</span>
+              <span class="rail-count">{{ itemCount(category) }}</span>
+            </button>
+          </nav>
+
+          <div class="menu-body">
+            <PageSkeleton v-if="loading" :count="4" />
+
+            <template v-else>
+              <section
+                v-for="category in categories"
+                :id="`cat-${category.id}`"
+                :key="category.id"
+                class="menu-cat"
+              >
+                <div class="menu-cat__head">
+                  <h3>{{ category.name }}</h3>
+                  <span>{{ itemCount(category) }} {{ itemCount(category) === 1 ? 'item' : 'items' }}</span>
+                </div>
+
+                <template v-if="category.type === 1">
+                  <div v-for="dish in category.dishes" :key="dish.id" class="dish-row">
+                    <FoodThumb :name="dish.name" :src="dishPhoto(dish.name)" />
+                    <button type="button" class="dish-row__body" @click="openDish(dish)">
+                      <span class="dish-row__name">
+                        {{ dish.name }}
+                        <span v-if="dish.stock <= 0" class="sold-out-note">Sold out</span>
+                      </span>
+                      <span class="dish-row__desc">{{ dish.description }}</span>
+                    </button>
+                    <span class="dish-row__price">{{ money(dish.price) }}</span>
+                    <button
+                      type="button"
+                      class="dish-add"
+                      :disabled="dish.stock <= 0"
+                      :aria-label="`Add ${dish.name} to the docket`"
+                      @click="openDish(dish)"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                </template>
+
+                <template v-else>
+                  <div v-for="setmeal in category.setmeals" :key="setmeal.id" class="dish-row">
+                    <FoodThumb :name="setmeal.name" mark="套" />
+                    <button type="button" class="dish-row__body" @click="openSetmeal(setmeal)">
+                      <span class="dish-row__name">
+                        {{ setmeal.name }}
+                        <span class="tag tag--amber">Combo</span>
+                      </span>
+                      <span class="dish-row__desc">{{ setmeal.description }}</span>
+                    </button>
+                    <span class="dish-row__price">{{ money(setmeal.price) }}</span>
+                    <button
+                      type="button"
+                      class="dish-add"
+                      :disabled="setmeal.stock <= 0"
+                      :aria-label="`Add ${setmeal.name} to the docket`"
+                      @click="openSetmeal(setmeal)"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                </template>
+              </section>
+
+              <EmptyState
+                v-if="!categories.length"
+                title="The menu is being written"
+                description="The kitchen has not published any categories yet. If you just installed the project, run the database initialisation step and reload."
+              >
+                <template #actions>
+                  <button type="button" class="btn btn--quiet" @click="loadMenu">Reload menu</button>
+                </template>
+              </EmptyState>
+            </template>
+          </div>
+
+          <aside class="menu-cart" aria-label="Your docket">
+            <CartPanel />
+          </aside>
         </div>
       </div>
     </section>
 
-    <div class="menu-layout">
-      <aside v-if="categories.length" class="menu-sidebar" aria-label="Menu sections">
-        <div class="menu-sidebar-title">Menu</div>
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          type="button"
-          class="menu-side-link"
-          :class="{ active: activeCategory === category.id }"
-          @click="scrollTo(category.id)"
-        >
-          <span class="menu-side-name">{{ category.name }}</span>
-          <span class="menu-side-count">{{ itemCount(category) }}</span>
-        </button>
-      </aside>
-
-      <div class="menu-body">
-        <div v-if="categories.length" class="category-rail">
-          <button
-            v-for="category in categories"
-            :key="category.id"
-            type="button"
-            class="category-chip"
-            :class="{ active: activeCategory === category.id }"
-            @click="scrollTo(category.id)"
-          >
-            <span class="chip-dot">{{ category.name.slice(0, 1) }}</span>
-            <span>{{ category.name }}</span>
-          </button>
+    <section class="chapter">
+      <div class="wrap">
+        <div class="chapter__strip">
+          <figure>
+            <img
+              src="/photos/chapter-goose.jpg"
+              alt="Roast geese hanging behind the glass of a Hong Kong roast shop"
+              loading="lazy"
+            />
+          </figure>
+          <figure>
+            <img
+              src="/photos/chapter-cut.jpg"
+              alt="Char siu and crisp pork belly sliced on a white plate"
+              loading="lazy"
+            />
+          </figure>
+          <figure>
+            <img
+              src="/photos/chapter-street.jpg"
+              alt="A dai pai dong sitting under trees in a Hong Kong street"
+              loading="lazy"
+            />
+          </figure>
         </div>
-
-        <PageSkeleton v-if="loading" variant="cards" :count="6" />
-
-        <template v-else>
-          <section
-            v-for="category in categories"
-            :id="`cat-${category.id}`"
-            :key="category.id"
-            class="menu-section"
-          >
-            <div class="section-title">
-              <h2>{{ category.name }}</h2>
-              <span class="muted">{{ itemCount(category) }}</span>
-            </div>
-
-            <div v-if="category.type === 1" class="dish-grid">
-              <article
-                v-for="dish in category.dishes"
-                :key="dish.id"
-                class="dish-card"
-                @click="openDish(dish)"
-              >
-                <FoodThumb :name="dish.name" :seed="dish.id" />
-                <div class="dish-info">
-                  <div class="dish-name">{{ dish.name }}</div>
-                  <div class="dish-desc">{{ dish.description }}</div>
-                  <div class="dish-meta">
-                    <span class="price">{{ money(dish.price) }}</span>
-                    <span v-if="dish.stock <= 0" class="sold-out">Sold out</span>
-                    <span v-else-if="dish.stock <= 5" class="sold-out"
-                      >Only {{ dish.stock }} left</span
-                    >
-                    <button
-                      type="button"
-                      class="add-btn"
-                      :disabled="dish.stock <= 0"
-                      :aria-label="`Add ${dish.name}`"
-                      @click.stop="openDish(dish)"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              </article>
-            </div>
-
-            <div v-else class="dish-grid">
-              <article
-                v-for="setmeal in category.setmeals"
-                :key="setmeal.id"
-                class="setmeal-card"
-                @click="openSetmeal(setmeal)"
-              >
-                <FoodThumb :name="setmeal.name" :seed="setmeal.id + 100" />
-                <div class="dish-info">
-                  <div class="dish-name">{{ setmeal.name }}</div>
-                  <div class="dish-desc">{{ setmeal.description }}</div>
-                  <div class="dish-meta">
-                    <span class="price">{{ money(setmeal.price) }}</span>
-                    <span v-if="setmeal.stock <= 0" class="sold-out">Sold out</span>
-                    <button
-                      type="button"
-                      class="add-btn"
-                      :disabled="setmeal.stock <= 0"
-                      :aria-label="`Add ${setmeal.name}`"
-                      @click.stop="openSetmeal(setmeal)"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </section>
-
-          <EmptyState
-            v-if="!categories.length"
-            class="surface"
-            title="The menu is empty"
-            description="Run the database initialization step (dbinit) and refresh this page."
-          >
-            <template #actions>
-              <el-button type="primary" @click="loadMenu">Reload menu</el-button>
-            </template>
-          </EmptyState>
-        </template>
-      </div>
-
-      <aside class="menu-cart" aria-label="Cart summary">
-        <CartPanel />
-      </aside>
-    </div>
-
-    <el-dialog
-      v-model="dishDialog.visible"
-      :title="dishDialog.dish?.name || 'Choose options'"
-      width="min(480px, 92vw)"
-    >
-      <div v-if="dishDialog.dish" class="row" style="align-items: flex-start; margin-bottom: 16px">
-        <FoodThumb :name="dishDialog.dish.name" :seed="dishDialog.dish.id" />
-        <div>
-          <p class="muted" style="font-size: 13px; line-height: 1.5">
-            {{ dishDialog.dish.description }}
-          </p>
-          <div class="price" style="margin-top: 6px">{{ money(dishDialog.dish.price) }}</div>
+        <div class="chapter__copy">
+          <div>
+            <p class="eyebrow">The kitchen</p>
+            <h2>One fire, two woks, no holding drawer.</h2>
+            <p>
+              Every plate is portioned when the ticket lands. The roast is carved at the window and
+              the wok is seasoned between orders — nothing waits under a lamp for a rider.
+            </p>
+          </div>
+          <div class="type-moment">
+            <strong>九龍</strong>
+            <span>Sham Shui Po · Kowloon</span>
+          </div>
         </div>
       </div>
+    </section>
 
-      <div v-if="dishDialog.flavorsLoading" style="margin-bottom: 14px">
-        <el-skeleton :rows="2" animated />
+    <AppModal v-model="dishDialog.visible" :title="dishDialog.dish?.name || 'Choose options'">
+      <div v-if="dishDialog.dish" class="sheet-photo">
+        <img
+          v-if="dishPhoto(dishDialog.dish.name)"
+          :src="dishPhoto(dishDialog.dish.name)"
+          :alt="dishDialog.dish.name"
+        />
+        <span v-else aria-hidden="true">{{ dishDialog.dish.name.slice(0, 1) }}</span>
       </div>
+
+      <p v-if="dishDialog.dish?.description" class="muted small sheet-desc">
+        {{ dishDialog.dish.description }}
+      </p>
+
+      <div v-if="dishDialog.flavorsLoading" class="skeleton skeleton-line" style="width: 60%"></div>
 
       <div v-for="flavor in dishDialog.flavors" :key="flavor.id" class="flavor-group">
-        <div class="flavor-label">{{ flavor.name }}</div>
+        <span class="field-label">{{ flavor.name }}</span>
         <div class="flavor-options">
           <button
             v-for="option in parseFlavorOptions(flavor.value)"
             :key="option"
             type="button"
             class="flavor-option"
-            :class="{ selected: dishDialog.selections[flavor.name] === option }"
+            :aria-pressed="dishDialog.selections[flavor.name] === option"
             @click="dishDialog.selections[flavor.name] = option"
           >
             {{ option }}
@@ -193,92 +222,95 @@
         </div>
       </div>
 
-      <div class="qty-row">
-        <span style="font-weight: 700">Quantity</span>
-        <el-input-number
+      <div class="sheet-qty">
+        <QtyStepper
           v-model="dishDialog.quantity"
           :min="1"
           :max="Math.max(1, dishDialog.dish?.stock || 1)"
+          :label="dishDialog.dish?.name"
         />
+        <span class="sheet-qty__total">{{ money(dishDialogTotal) }}</span>
       </div>
 
       <template #footer>
-        <el-button @click="dishDialog.visible = false">Cancel</el-button>
-        <el-button
-          type="primary"
-          :loading="dishDialog.adding"
-          :disabled="dishDialog.flavorsLoading"
+        <button type="button" class="btn btn--quiet" @click="dishDialog.visible = false">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          :disabled="dishDialog.adding || dishDialog.flavorsLoading"
           @click="confirmDish"
         >
-          Add to cart · {{ money(dishDialogTotal) }}
-        </el-button>
+          {{ dishDialog.adding ? 'Adding…' : 'Add to docket' }}
+        </button>
       </template>
-    </el-dialog>
+    </AppModal>
 
-    <el-dialog
-      v-model="setmealDialog.visible"
-      :title="setmealDialog.detail?.name || 'Combo'"
-      width="min(480px, 92vw)"
-    >
-      <div v-if="setmealDialog.loading">
-        <el-skeleton :rows="4" animated />
-      </div>
+    <AppModal v-model="setmealDialog.visible" :title="setmealDialog.detail?.name || 'Combo'">
+      <div v-if="setmealDialog.loading" class="skeleton skeleton-line" style="width: 70%"></div>
+
       <template v-else-if="setmealDialog.detail">
-        <FoodThumb large :name="setmealDialog.detail.name" :seed="setmealDialog.detail.id + 100" />
-        <p class="muted" style="font-size: 13px; line-height: 1.55; margin: 12px 0">
-          {{ setmealDialog.detail.description }}
-        </p>
-        <div class="panel-title" style="margin-top: 14px">What's inside</div>
-        <div v-for="item in setmealDialog.detail.dishes" :key="item.dishId" class="item-line">
-          <FoodThumb :name="item.name" :seed="item.dishId" />
-          <div style="flex: 1">
-            <div style="font-weight: 700">{{ item.name }}</div>
-            <div class="muted" style="font-size: 12px">× {{ item.copies }}</div>
+        <p class="muted small">{{ setmealDialog.detail.description }}</p>
+
+        <div class="combo-list">
+          <div v-for="item in setmealDialog.detail.dishes" :key="item.dishId" class="combo-line">
+            <FoodThumb :name="item.name" :src="dishPhoto(item.name)" />
+            <div class="combo-line__text">
+              <strong>{{ item.name }}</strong>
+              <span class="muted small">× {{ item.copies }}</span>
+            </div>
+            <span class="money">{{ money(item.price) }}</span>
           </div>
-          <span class="muted">{{ money(item.price) }}</span>
         </div>
 
-        <div class="qty-row" style="margin-top: 14px">
-          <span style="font-weight: 700">Quantity</span>
-          <el-input-number
+        <div class="sheet-qty">
+          <QtyStepper
             v-model="setmealDialog.quantity"
             :min="1"
             :max="Math.max(1, setmealDialog.detail.stock || 1)"
+            :label="setmealDialog.detail.name"
           />
+          <span class="sheet-qty__total">{{ money(setmealDialogTotal) }}</span>
         </div>
       </template>
 
       <template #footer>
-        <el-button @click="setmealDialog.visible = false">Cancel</el-button>
-        <el-button
-          type="primary"
-          :loading="setmealDialog.adding"
-          :disabled="!setmealDialog.detail"
+        <button type="button" class="btn btn--quiet" @click="setmealDialog.visible = false">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          :disabled="setmealDialog.adding || !setmealDialog.detail"
           @click="confirmSetmeal"
         >
-          Add to cart · {{ money(setmealDialogTotal) }}
-        </el-button>
+          {{ setmealDialog.adding ? 'Adding…' : 'Add to docket' }}
+        </button>
       </template>
-    </el-dialog>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import AppModal from '@/components/AppModal.vue'
 import CartPanel from '@/components/CartPanel.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FoodThumb from '@/components/FoodThumb.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import QtyStepper from '@/components/QtyStepper.vue'
 import { addCart, getFlavors, getMenu, getSetmeal } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
-import { money, parseFlavorOptions } from '@/utils/format'
+import { money, parseFlavorOptions, plural } from '@/utils/format'
+import { dishPhoto } from '@/utils/photos'
+import { toast } from '@/utils/toast'
 
 const cart = useCartStore()
 const menu = ref({ categories: [] })
 const loading = ref(true)
 const activeCategory = ref(null)
-let sectionObserver = null
+let ticking = false
 
 const categories = computed(() => menu.value.categories || [])
 const dishCount = computed(() =>
@@ -316,33 +348,42 @@ const setmealDialogTotal = computed(() => {
   return Number(setmealDialog.detail.price) * setmealDialog.quantity
 })
 
-watch(categories, async (list) => {
-  await nextTick()
-  sectionObserver?.disconnect()
-  activeCategory.value = list[0]?.id ?? null
+// The rail follows the section whose heading last passed under the header.
+// Measuring every section (rather than trusting intersection entries) keeps it
+// correct when the page scrolls back above the menu, where nothing intersects.
+function syncActiveCategory() {
+  const list = categories.value
   if (!list.length) return
-  sectionObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-      if (visible[0]) {
-        activeCategory.value = Number(visible[0].target.id.replace('cat-', ''))
-      }
-    },
-    { rootMargin: '-90px 0px -55% 0px', threshold: 0 }
-  )
+  const probe = 130
+  let current = list[0].id
   for (const category of list) {
     const section = document.getElementById(`cat-${category.id}`)
-    if (section) sectionObserver.observe(section)
+    if (section && section.getBoundingClientRect().top <= probe) current = category.id
   }
+  activeCategory.value = current
+}
+
+function onScroll() {
+  if (ticking) return
+  ticking = true
+  requestAnimationFrame(() => {
+    syncActiveCategory()
+    ticking = false
+  })
+}
+
+watch(categories, async (list) => {
+  await nextTick()
+  activeCategory.value = list[0]?.id ?? null
+  syncActiveCategory()
 })
 
-onMounted(loadMenu)
-
-onUnmounted(() => {
-  sectionObserver?.disconnect()
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  loadMenu()
 })
+
+onUnmounted(() => window.removeEventListener('scroll', onScroll))
 
 async function loadMenu() {
   loading.value = true
@@ -356,19 +397,16 @@ async function loadMenu() {
 }
 
 function itemCount(category) {
-  const count = category.type === 1 ? category.dishes?.length || 0 : category.setmeals?.length || 0
-  return `${count} item${count === 1 ? '' : 's'}`
+  return category.type === 1 ? category.dishes?.length || 0 : category.setmeals?.length || 0
 }
 
 function scrollTo(categoryId) {
-  document
-    .getElementById(`cat-${categoryId}`)
-    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document.getElementById(`cat-${categoryId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 async function openDish(dish) {
   if (dish.stock <= 0) {
-    ElMessage.warning('This dish is sold out')
+    toast.warning('This dish is sold out tonight')
     return
   }
   dishDialog.dish = dish
@@ -399,9 +437,9 @@ function flavorString() {
 }
 
 async function confirmDish() {
-  if (dishDialog.flavorsLoading) return
+  if (dishDialog.flavorsLoading || dishDialog.adding) return
   if (dishDialog.flavors.some((flavor) => !dishDialog.selections[flavor.name])) {
-    ElMessage.warning('Choose every option before adding')
+    toast.warning('Choose every option before adding')
     return
   }
   dishDialog.adding = true
@@ -413,9 +451,9 @@ async function confirmDish() {
     })
     cart.setCart(result)
     dishDialog.visible = false
-    ElMessage.success('Added to cart')
+    toast.success('Added to the docket')
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     dishDialog.adding = false
   }
@@ -423,7 +461,7 @@ async function confirmDish() {
 
 async function openSetmeal(setmeal) {
   if (setmeal.stock <= 0) {
-    ElMessage.warning('This combo is sold out')
+    toast.warning('This combo is sold out tonight')
     return
   }
   setmealDialog.detail = null
@@ -440,7 +478,7 @@ async function openSetmeal(setmeal) {
 }
 
 async function confirmSetmeal() {
-  if (!setmealDialog.detail) return
+  if (!setmealDialog.detail || setmealDialog.adding) return
   setmealDialog.adding = true
   try {
     const result = await addCart({
@@ -449,11 +487,123 @@ async function confirmSetmeal() {
     })
     cart.setCart(result)
     setmealDialog.visible = false
-    ElMessage.success('Combo added to cart')
+    toast.success('Combo added to the docket')
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     setmealDialog.adding = false
   }
 }
 </script>
+
+<style scoped>
+.menu-section {
+  border-top: 0;
+}
+
+.sheet-photo {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--paper-deep);
+  margin-bottom: 14px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 48px;
+  color: var(--faint);
+}
+
+.sheet-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sheet-desc {
+  margin-bottom: 16px;
+  line-height: 1.55;
+}
+
+.flavor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.flavor-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flavor-option {
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.flavor-option:hover {
+  border-color: var(--line-strong);
+}
+
+.flavor-option[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.sheet-qty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.sheet-qty__total {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.combo-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+
+.combo-line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.combo-line .dish-thumb {
+  width: 48px;
+  height: 48px;
+}
+
+.combo-line__text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+</style>

@@ -1,53 +1,61 @@
 <template>
-  <div class="login-page">
-    <div class="login-card">
-      <div class="login-brand">
-        <span class="brand-mark">KB</span>
-        <div>
-          <strong>Kowloon Bites</strong>
-          <div class="muted" style="font-size: 12px">Customer app</div>
-        </div>
-      </div>
+  <div class="auth">
+    <div class="auth__photo">
+      <img src="/photos/chapter-cut.jpg" alt="Char siu and crisp pork belly on the cutting bench" />
+    </div>
 
-      <h1>Good food, fast.</h1>
-      <p class="lead">
-        Sign in with the phone number on your account. This is the simulated development login
-        described in the Part C design; production would exchange a WeChat code instead.
-      </p>
-
-      <el-form @submit.prevent="submit">
-        <el-form-item>
-          <el-input
-            v-model="phone"
-            size="large"
-            placeholder="Phone number"
-            inputmode="numeric"
-            clearable
-            @keyup.enter="submit"
-          />
-        </el-form-item>
-        <el-button type="primary" size="large" style="width: 100%" :loading="loading" @click="submit">
-          Continue
-        </el-button>
-      </el-form>
-
-      <div class="quick-users">
-        <button
-          v-for="user in seedUsers"
-          :key="user.phone"
-          type="button"
-          class="quick-user"
-          @click="quickLogin(user)"
-        >
-          {{ user.name }} · {{ user.phone }}
-        </button>
-      </div>
-
-      <div class="login-footnote">
-        Staff member?
-        <router-link to="/admin/login" style="color: var(--brand-dark); font-weight: 700">
-          Open the merchant console
+    <div class="auth__panel">
+      <div class="auth__card" data-enter>
+        <router-link to="/" class="brand">
+          <span class="brand-seal" aria-hidden="true">九</span>
+          <span class="brand-word">
+            Kowloon Bites
+            <small>Sham Shui Po · Hong Kong</small>
+          </span>
         </router-link>
+
+        <h1>Your table,<br />your docket.</h1>
+        <p class="lede">
+          Sign in with the phone number on your account. This demo skips the SMS code — production
+          would exchange a WeChat or SMS code for the same token.
+        </p>
+
+        <form class="auth__form" @submit.prevent="submit">
+          <label class="field">
+            <span class="field-label">Phone number</span>
+            <input
+              v-model="phone"
+              class="input"
+              inputmode="numeric"
+              autocomplete="tel"
+              placeholder="138 0000 0000"
+              aria-label="Phone number"
+            />
+          </label>
+          <button type="submit" class="btn btn--primary btn--block" :disabled="loading">
+            {{ loading ? 'Signing in…' : 'Continue' }}
+          </button>
+        </form>
+
+        <p class="quick-users__label">Demo accounts · choose one to sign in</p>
+
+        <div class="quick-users">
+          <button
+            v-for="user in seedUsers"
+            :key="user.phone"
+            type="button"
+            class="quick-user"
+            @click="quickLogin(user)"
+          >
+            {{ user.name }}
+            <span>{{ user.phone }}</span>
+          </button>
+        </div>
+
+        <p class="auth__foot">
+          Staff member?
+          <router-link to="/admin/login">Open the merchant console</router-link>
+        </p>
       </div>
     </div>
   </div>
@@ -56,10 +64,10 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { getCart, login } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import { toast } from '@/utils/toast'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,7 +79,7 @@ const seedUsers = [
   { name: 'Bob Li', phone: '13800138002' }
 ]
 
-const phone = ref('13800138001')
+const phone = ref('')
 const loading = ref(false)
 
 async function quickLogin(user) {
@@ -82,7 +90,7 @@ async function quickLogin(user) {
 async function submit() {
   const value = phone.value.trim()
   if (!value) {
-    ElMessage.warning('Enter a phone number')
+    toast.warning('Enter the phone number on your account')
     return
   }
   if (loading.value) return
@@ -98,7 +106,7 @@ async function submit() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     router.replace(redirect)
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     loading.value = false
   }

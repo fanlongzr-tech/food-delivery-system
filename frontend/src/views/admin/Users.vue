@@ -1,79 +1,74 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Support</div>
-        <h2>Customers</h2>
+        <h1>Customers</h1>
+        <p class="console-head__sub">Look up an account by the phone number on it.</p>
       </div>
     </div>
 
-    <div class="admin-toolbar">
-      <el-input
+    <div class="toolbar">
+      <input
         v-model="phone"
-        placeholder="Exact phone number (Q7)"
-        clearable
-        style="width: 260px"
+        class="input"
+        placeholder="Exact phone number"
+        inputmode="numeric"
+        aria-label="Phone number"
         @input="runSearch"
         @keyup.enter="searchNow"
       />
-      <el-button @click="searchNow">Search</el-button>
-      <el-button text @click="reset">Reset</el-button>
+      <button type="button" class="btn btn--quiet btn--small" @click="searchNow">Search</button>
+      <button type="button" class="btn btn--text" @click="reset">Reset</button>
     </div>
 
     <PageSkeleton v-if="loading" variant="table" :count="4" />
 
-    <div v-else-if="isMobile" class="stack">
-      <article v-for="user in users" :key="user.id" class="admin-item-card">
-        <div class="admin-item-head">
-          <strong>{{ user.name }}</strong>
-          <span class="muted">#{{ user.id }}</span>
-        </div>
-        <div class="admin-item-meta">
-          <span>{{ user.phone }}</span>
-          <span>Joined {{ formatTime(user.createTime) }}</span>
-        </div>
-      </article>
-      <EmptyState
-        v-if="!users.length"
-        class="surface"
-        :title="searched ? 'No customer found' : 'Search a customer'"
-        :description="
-          searched ? 'Q7 uses an exact phone match.' : 'Enter the phone number on the account.'
-        "
-      />
+    <div v-else-if="searched" class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width: 90px">ID</th>
+            <th>Name</th>
+            <th style="width: 180px">Phone</th>
+            <th style="width: 180px">Joined</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="user in users" :key="user.id">
+            <td class="mono muted">{{ user.id }}</td>
+            <td><strong>{{ user.name }}</strong></td>
+            <td class="mono">{{ user.phone }}</td>
+            <td class="micro muted">{{ formatTime(user.createTime) }}</td>
+          </tr>
+          <tr v-if="!users.length">
+            <td colspan="4">
+              <p class="console-empty">No customer uses that phone number.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
-    <div v-else class="table-card">
-      <el-table :data="users" row-key="id" style="width: 100%">
-        <template #empty>
-          <EmptyState
-            :title="searched ? 'No customer found' : 'Search a customer'"
-            :description="
-              searched ? 'Q7 uses an exact phone match.' : 'Enter the phone number on the account.'
-            "
-          />
-        </template>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="name" label="Name" min-width="160" />
-        <el-table-column prop="phone" label="Phone" width="150" />
-        <el-table-column label="Joined" width="170">
-          <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
-        </el-table-column>
-      </el-table>
+    <div v-else class="search-hint">
+      <p class="eyebrow">Search</p>
+      <h3>One number, one account.</h3>
+      <p class="small muted">
+        The lookup is an exact match on the phone number — the same key the customer signs in with.
+      </p>
+      <button type="button" class="btn btn--text search-hint__try" @click="fill('13800138001')">
+        Try 13800138001
+      </button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import EmptyState from '@/components/EmptyState.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { getUsersByPhone } from '@/api/admin'
 import { useDebounce } from '@/composables/useDebounce'
-import { useViewport } from '@/composables/useViewport'
 import { formatTime } from '@/utils/format'
 
-const { isMobile } = useViewport()
 const phone = ref('')
 const users = ref([])
 const loading = ref(false)
@@ -111,5 +106,10 @@ function reset() {
   phone.value = ''
   users.value = []
   searched.value = false
+}
+
+function fill(value) {
+  phone.value = value
+  searchNow()
 }
 </script>

@@ -1,156 +1,148 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Menu</div>
-        <h2>Dishes</h2>
+        <h1>Dishes</h1>
+        <p class="console-head__sub">Every plate, its price, its stock and whether it is on tonight.</p>
       </div>
-      <el-button type="primary" @click="openCreate">New dish</el-button>
+      <div class="console-head__actions">
+        <button type="button" class="btn btn--primary btn--small" @click="openCreate">New dish</button>
+      </div>
     </div>
 
-    <div class="admin-toolbar">
-      <el-input
+    <div class="toolbar">
+      <input
         v-model="keyword"
-        placeholder="Search by name prefix (Q3)"
-        clearable
-        style="width: 240px"
+        class="input"
+        placeholder="Search by name prefix"
+        aria-label="Search dishes"
         @input="runSearch"
         @keyup.enter="searchNow"
       />
-      <el-select v-model="categoryId" placeholder="All categories" clearable style="width: 190px">
-        <el-option
-          v-for="category in categories"
-          :key="category.id"
-          :label="category.name"
-          :value="category.id"
-        />
-      </el-select>
-      <el-button @click="searchNow">Search</el-button>
-      <el-button text @click="resetFilters">Reset</el-button>
+      <select v-model="categoryId" class="select" aria-label="Filter by category" @change="load">
+        <option :value="null">All categories</option>
+        <option v-for="category in categories" :key="category.id" :value="category.id">
+          {{ category.name }}
+        </option>
+      </select>
+      <button type="button" class="btn btn--quiet btn--small" @click="searchNow">Search</button>
+      <button type="button" class="btn btn--text" @click="resetFilters">Reset</button>
       <span class="spacer"></span>
-      <el-button text :loading="loading" @click="load">Refresh</el-button>
+      <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="load">
+        Refresh
+      </button>
     </div>
 
     <PageSkeleton v-if="loading" variant="table" :count="6" />
 
-    <div v-else-if="isMobile" class="stack">
-      <article v-for="dish in dishes" :key="dish.id" class="admin-item-card">
-        <div class="admin-item-head">
-          <strong>{{ dish.name }}</strong>
-          <el-tag size="small" :type="dish.status === 1 ? 'success' : 'info'">
-            {{ dish.status === 1 ? 'On sale' : 'Off sale' }}
-          </el-tag>
-        </div>
-        <div class="admin-item-meta">
-          <span>{{ categoryName(dish.categoryId) }}</span>
-          <span>Stock {{ dish.stock }}</span>
-          <span class="price">{{ money(dish.price) }}</span>
-        </div>
-        <div class="admin-item-actions">
-          <el-switch
-            :model-value="dish.status === 1"
-            @change="(value) => toggleStatus(dish, value)"
-          />
-          <el-button text size="small" @click="openEdit(dish)">Edit</el-button>
-          <el-button text type="danger" size="small" @click="remove(dish)">Delete</el-button>
-        </div>
-      </article>
-      <EmptyState
-        v-if="!dishes.length"
-        class="surface"
-        title="No dishes found"
-        description="Adjust the search filters or create a new dish."
-      >
-        <template #actions>
-          <el-button type="primary" @click="openCreate">New dish</el-button>
-        </template>
-      </EmptyState>
-    </div>
-
-    <div v-else class="table-card">
-      <el-table :data="dishes" row-key="id" style="width: 100%">
-        <template #empty>
-          <EmptyState
-            title="No dishes found"
-            description="Adjust the search filters or create a new dish."
-          >
-            <template #actions>
-              <el-button type="primary" @click="openCreate">New dish</el-button>
-            </template>
-          </EmptyState>
-        </template>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="name" label="Dish" min-width="170" />
-        <el-table-column label="Category" width="160">
-          <template #default="{ row }">{{ categoryName(row.categoryId) }}</template>
-        </el-table-column>
-        <el-table-column label="Price" width="100">
-          <template #default="{ row }"><span class="price">{{ money(row.price) }}</span></template>
-        </el-table-column>
-        <el-table-column prop="stock" label="Stock" width="90" />
-        <el-table-column label="Status" width="110">
-          <template #default="{ row }">
-            <el-switch :model-value="row.status === 1" @change="(value) => toggleStatus(row, value)" />
-          </template>
-        </el-table-column>
-        <el-table-column prop="sort" label="Sort" width="80" />
-        <el-table-column label="Actions" width="150" fixed="right">
-          <template #default="{ row }">
-            <el-button text size="small" @click="openEdit(row)">Edit</el-button>
-            <el-button text type="danger" size="small" @click="remove(row)">Delete</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
-
-    <el-dialog v-model="dialog.visible" :title="dialog.editing ? 'Edit dish' : 'New dish'" width="min(600px, 94vw)">
-      <el-form label-position="top">
-        <div class="form-grid">
-          <el-form-item label="Name">
-            <el-input v-model="form.name" maxlength="64" />
-          </el-form-item>
-          <el-form-item label="Category">
-            <el-select v-model="form.categoryId" style="width: 100%">
-              <el-option
-                v-for="category in categories"
-                :key="category.id"
-                :label="category.name"
-                :value="category.id"
+    <div v-else class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width: 64px">ID</th>
+            <th>Dish</th>
+            <th style="width: 170px">Category</th>
+            <th class="num" style="width: 100px">Price</th>
+            <th class="num" style="width: 90px">Stock</th>
+            <th class="num" style="width: 80px">Sort</th>
+            <th style="width: 110px">On sale</th>
+            <th style="width: 130px; text-align: right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in dishes" :key="row.id">
+            <td class="mono muted">{{ row.id }}</td>
+            <td>
+              <div class="cell-name">
+                <strong>{{ row.name }}</strong>
+                <span>{{ row.description }}</span>
+              </div>
+            </td>
+            <td class="muted">{{ categoryName(row.categoryId) }}</td>
+            <td class="num money">{{ money(row.price) }}</td>
+            <td class="num" :class="{ low: row.stock <= 5 }">{{ row.stock }}</td>
+            <td class="num muted">{{ row.sort }}</td>
+            <td>
+              <AppSwitch
+                :model-value="row.status === 1"
+                :label="`${row.name} on sale`"
+                @update:model-value="(value) => toggleStatus(row, value)"
               />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="Price">
-            <el-input-number v-model="form.price" :min="0" :precision="2" :step="1" style="width: 100%" />
-          </el-form-item>
-          <el-form-item label="Stock">
-            <el-input-number v-model="form.stock" :min="0" :max="999999" style="width: 100%" />
-          </el-form-item>
-          <el-form-item label="Sort order">
-            <el-input-number v-model="form.sort" :min="0" :max="9999" style="width: 100%" />
-          </el-form-item>
-          <el-form-item label="On sale">
-            <el-switch v-model="form.status" />
-          </el-form-item>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button type="button" @click="openEdit(row)">Edit</button>
+                <button type="button" class="is-danger" @click="remove(row)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="!dishes.length">
+            <td colspan="8">
+              <p class="console-empty">No dishes match. Reset the filters or create a new dish.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <AppModal v-model="dialog.visible" :title="dialog.editing ? 'Edit dish' : 'New dish'" wide>
+      <form class="form-stack" @submit.prevent="save">
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Name</span>
+            <input v-model="form.name" class="input" maxlength="64" />
+          </label>
+          <label class="field">
+            <span class="field-label">Category</span>
+            <select v-model.number="form.categoryId" class="select">
+              <option v-for="category in categories" :key="category.id" :value="category.id">
+                {{ category.name }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Price (¥)</span>
+            <input v-model.number="form.price" class="input" type="number" min="0" step="0.5" />
+          </label>
+          <label class="field">
+            <span class="field-label">Stock</span>
+            <input v-model.number="form.stock" class="input" type="number" min="0" max="999999" />
+          </label>
+          <label class="field">
+            <span class="field-label">Sort order</span>
+            <input v-model.number="form.sort" class="input" type="number" min="0" max="9999" />
+          </label>
+          <div class="field">
+            <span class="field-label">On sale</span>
+            <AppSwitch v-model="form.status" />
+          </div>
         </div>
-        <el-form-item label="Image filename / URL">
-          <el-input v-model="form.image" maxlength="255" />
-        </el-form-item>
-        <el-form-item label="Description">
-          <el-input v-model="form.description" type="textarea" :rows="2" maxlength="255" show-word-limit />
-        </el-form-item>
-      </el-form>
+
+        <label class="field">
+          <span class="field-label">Image filename / URL</span>
+          <input v-model="form.image" class="input" maxlength="255" placeholder="Optional" />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Description</span>
+          <textarea v-model="form.description" class="textarea" maxlength="255" rows="2"></textarea>
+        </label>
+      </form>
+
       <template #footer>
-        <el-button @click="dialog.visible = false">Cancel</el-button>
-        <el-button type="primary" :loading="dialog.saving" @click="save">Save</el-button>
+        <button type="button" class="btn btn--quiet" @click="dialog.visible = false">Cancel</button>
+        <button type="button" class="btn btn--primary" :disabled="dialog.saving" @click="save">
+          {{ dialog.saving ? 'Saving…' : 'Save dish' }}
+        </button>
       </template>
-    </el-dialog>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import EmptyState from '@/components/EmptyState.vue'
+import AppModal from '@/components/AppModal.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import {
   createDish,
@@ -162,10 +154,10 @@ import {
   updateDishStatus
 } from '@/api/admin'
 import { useDebounce } from '@/composables/useDebounce'
-import { useViewport } from '@/composables/useViewport'
+import { confirmDialog } from '@/utils/dialog'
 import { money } from '@/utils/format'
+import { toast } from '@/utils/toast'
 
-const { isMobile } = useViewport()
 const dishes = ref([])
 const categories = ref([])
 const loading = ref(true)
@@ -173,8 +165,15 @@ const keyword = ref('')
 const categoryId = ref(null)
 const dialog = reactive({ visible: false, editing: false, saving: false })
 const form = reactive({
-  id: null, name: '', categoryId: null, price: 0, stock: 100, sort: 0,
-  image: '', description: '', status: true
+  id: null,
+  name: '',
+  categoryId: null,
+  price: 0,
+  stock: 100,
+  sort: 0,
+  image: '',
+  description: '',
+  status: true
 })
 
 const categoryMap = computed(() => new Map(categories.value.map((item) => [item.id, item.name])))
@@ -227,8 +226,15 @@ function categoryName(id) {
 
 function openCreate() {
   Object.assign(form, {
-    id: null, name: '', categoryId: categories.value[0]?.id || null, price: 0,
-    stock: 100, sort: 0, image: '', description: '', status: true
+    id: null,
+    name: '',
+    categoryId: categories.value[0]?.id || null,
+    price: 0,
+    stock: 100,
+    sort: 0,
+    image: '',
+    description: '',
+    status: true
   })
   dialog.editing = false
   dialog.visible = true
@@ -236,9 +242,15 @@ function openCreate() {
 
 function openEdit(row) {
   Object.assign(form, {
-    id: row.id, name: row.name, categoryId: row.categoryId, price: Number(row.price),
-    stock: row.stock, sort: row.sort, image: row.image || '',
-    description: row.description || '', status: row.status === 1
+    id: row.id,
+    name: row.name,
+    categoryId: row.categoryId,
+    price: Number(row.price),
+    stock: row.stock,
+    sort: row.sort,
+    image: row.image || '',
+    description: row.description || '',
+    status: row.status === 1
   })
   dialog.editing = true
   dialog.visible = true
@@ -246,7 +258,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.name.trim() || !form.categoryId) {
-    ElMessage.warning('Name and category are required')
+    toast.warning('A dish needs a name and a category')
     return
   }
   dialog.saving = true
@@ -261,16 +273,13 @@ async function save() {
       description: form.description,
       status: form.status ? 1 : 0
     }
-    if (dialog.editing) {
-      await updateDish(form.id, payload)
-    } else {
-      await createDish(payload)
-    }
+    if (dialog.editing) await updateDish(form.id, payload)
+    else await createDish(payload)
     dialog.visible = false
-    ElMessage.success('Dish saved')
+    toast.success('Dish saved')
     await load()
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     dialog.saving = false
   }
@@ -283,39 +292,50 @@ async function toggleStatus(row, enabled) {
     try {
       const references = await getDishSetmeals(row.id)
       if (references.length > 0) {
-        await ElMessageBox.confirm(
-          `This dish is used by: ${references.map((item) => item.name).join(', ')}. Take it off sale anyway?`,
-          'Q6 · setmeal references',
-          { confirmButtonText: 'Take off sale', cancelButtonText: 'Keep on sale', type: 'warning' }
-        )
+        const confirmed = await confirmDialog({
+          title: 'This dish is inside a combo',
+          message: `${references.map((item) => item.name).join(', ')} still uses it. Take it off sale anyway?`,
+          confirmText: 'Take off sale',
+          cancelText: 'Keep on sale',
+          danger: true
+        })
+        if (!confirmed) return
       }
     } catch {
       return
     }
   }
-  // Optimistic: flip the switch immediately, roll back if the server rejects.
   const previous = row.status
   row.status = next
   try {
     await updateDishStatus(row.id, next)
-    ElMessage.success(next === 1 ? 'Dish is on sale' : 'Dish is off sale')
+    toast.success(next === 1 ? 'Dish is on sale' : 'Dish is off sale')
   } catch {
     row.status = previous
   }
 }
 
 async function remove(row) {
+  const confirmed = await confirmDialog({
+    title: `Delete “${row.name}”?`,
+    message: 'Dishes referenced by orders or combos cannot be deleted.',
+    confirmText: 'Delete',
+    cancelText: 'Keep',
+    danger: true
+  })
+  if (!confirmed) return
   try {
-    await ElMessageBox.confirm(
-      `Delete "${row.name}"? Dishes referenced by orders or setmeals cannot be deleted.`,
-      'Delete dish',
-      { confirmButtonText: 'Delete', cancelButtonText: 'Keep', type: 'warning' }
-    )
     await deleteDish(row.id)
-    ElMessage.success('Dish deleted')
+    toast.success('Dish deleted')
     await load()
   } catch {
-    // Cancelled or failed.
+    /* reported by the request layer */
   }
 }
 </script>
+
+<style scoped>
+.low {
+  color: var(--lacquer);
+}
+</style>

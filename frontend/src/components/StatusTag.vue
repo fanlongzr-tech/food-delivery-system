@@ -1,5 +1,5 @@
 <template>
-  <span class="status-pill" :class="`status-${meta.type}`">{{ meta.label }}</span>
+  <span class="status" :class="`status--${meta.type}`">{{ meta.label }}</span>
 </template>
 
 <script setup>

@@ -1,248 +1,254 @@
 <template>
   <div>
-    <div class="section-title">
+    <div class="console-head">
       <div>
-        <div class="eyebrow">Kitchen board</div>
-        <h2>Orders</h2>
+        <h1>Order board</h1>
+        <p class="console-head__sub">Tickets move left to right: accept, cook, hand over, complete.</p>
       </div>
-      <div class="row">
-        <span class="admin-note">
-          <span :style="{ color: sseState === 'live' ? 'var(--success)' : 'var(--muted)' }">●</span>
-          {{ sseState === 'live' ? 'Live updates (SSE)' : 'Connecting…' }}
+      <div class="console-head__actions">
+        <span class="live-dot" :class="{ 'is-live': sseState === 'live' }">
+          {{ sseState === 'live' ? 'Live' : 'Connecting' }}
         </span>
-        <el-button text :loading="loading" @click="load">Refresh</el-button>
+        <button type="button" class="btn btn--quiet btn--small" :disabled="loading" @click="load">
+          Refresh
+        </button>
       </div>
     </div>
 
-    <div class="filter-tabs">
+    <div class="board-tabs">
       <button
         v-for="tab in tabs"
         :key="tab.value"
         type="button"
-        class="filter-tab"
-        :class="{ active: active === tab.value }"
+        class="board-tab"
+        :class="{ 'is-active': active === tab.value }"
         @click="changeTab(tab.value)"
       >
         {{ tab.label }}
+        <em v-if="counts[tab.value] !== undefined">{{ counts[tab.value] }}</em>
       </button>
     </div>
 
-    <PageSkeleton v-if="loading && !orders.length" variant="list" :count="4" />
+    <PageSkeleton v-if="loading && !orders.length" :count="4" />
 
     <template v-else>
       <div v-if="orders.length">
-        <div v-if="isMobile" class="stack">
-          <article v-for="order in orders" :key="order.id" class="admin-order-card">
-            <div class="admin-order-head">
-              <div>
-                <strong>{{ order.number }}</strong>
-                <div class="admin-note">{{ formatTime(order.orderTime) }}</div>
-              </div>
+        <div v-if="!isMobile" class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th class="num">Amount</th>
+                <th>Placed</th>
+                <th>Status</th>
+                <th style="text-align: right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in orders" :key="order.id">
+                <td>
+                  <button type="button" class="order-link" @click="openDetail(order)">
+                    {{ order.number }}
+                  </button>
+                </td>
+                <td>{{ order.consignee }}</td>
+                <td class="num money">{{ money(order.amount) }}</td>
+                <td class="micro muted">{{ formatTime(order.orderTime) }}</td>
+                <td><StatusTag :status="order.status" /></td>
+                <td>
+                  <div class="row-actions">
+                    <button
+                      v-if="order.status === 2"
+                      type="button"
+                      :disabled="actingId === order.id"
+                      @click="accept(order)"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      v-if="order.status === 2"
+                      type="button"
+                      :disabled="actingId === order.id"
+                      @click="reject(order)"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      v-if="order.status === 3"
+                      type="button"
+                      :disabled="actingId === order.id"
+                      @click="deliver(order)"
+                    >
+                      Hand to rider
+                    </button>
+                    <button
+                      v-if="order.status === 4"
+                      type="button"
+                      :disabled="actingId === order.id"
+                      @click="complete(order)"
+                    >
+                      Complete
+                    </button>
+                    <button type="button" @click="openDetail(order)">Detail</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-else class="board-cards">
+          <article v-for="order in orders" :key="order.id" class="board-card">
+            <div class="board-card__head">
+              <button type="button" class="order-link" @click="openDetail(order)">
+                {{ order.number }}
+              </button>
               <StatusTag :status="order.status" />
             </div>
-            <div class="admin-order-meta">
+            <div class="board-card__meta">
               <span>{{ order.consignee }}</span>
-              <span>{{ order.phone }}</span>
-              <span class="price">{{ money(order.amount) }}</span>
+              <span>{{ formatTime(order.orderTime) }}</span>
+              <span class="money">{{ money(order.amount) }}</span>
             </div>
-            <div class="admin-order-actions">
-              <el-button
+            <div class="board-card__actions">
+              <button
                 v-if="order.status === 2"
-                size="small"
-                type="primary"
-                :loading="actingId === order.id"
+                type="button"
+                class="btn btn--primary btn--small"
+                :disabled="actingId === order.id"
                 @click="accept(order)"
               >
                 Accept
-              </el-button>
-              <el-button
+              </button>
+              <button
                 v-if="order.status === 2"
-                size="small"
-                :loading="actingId === order.id"
+                type="button"
+                class="btn btn--quiet btn--small"
+                :disabled="actingId === order.id"
                 @click="reject(order)"
               >
                 Reject
-              </el-button>
-              <el-button
+              </button>
+              <button
                 v-if="order.status === 3"
-                size="small"
-                type="primary"
-                :loading="actingId === order.id"
+                type="button"
+                class="btn btn--primary btn--small"
+                :disabled="actingId === order.id"
                 @click="deliver(order)"
               >
-                Out for delivery
-              </el-button>
-              <el-button
+                Hand to rider
+              </button>
+              <button
                 v-if="order.status === 4"
-                size="small"
-                type="success"
-                :loading="actingId === order.id"
+                type="button"
+                class="btn btn--primary btn--small"
+                :disabled="actingId === order.id"
                 @click="complete(order)"
               >
                 Complete
-              </el-button>
-              <el-button size="small" text @click="openDetail(order)">Details</el-button>
+              </button>
+              <button type="button" class="btn btn--quiet btn--small" @click="openDetail(order)">
+                Detail
+              </button>
             </div>
           </article>
         </div>
-
-        <div v-else class="table-card">
-          <el-table :data="orders" row-key="id" style="width: 100%">
-            <el-table-column prop="number" label="Order" min-width="200" />
-            <el-table-column prop="consignee" label="Customer" min-width="130" />
-            <el-table-column label="Amount" width="120">
-              <template #default="{ row }">
-                <span class="price">{{ money(row.amount) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="Placed" width="150">
-              <template #default="{ row }">{{ formatTime(row.orderTime) }}</template>
-            </el-table-column>
-            <el-table-column label="Status" width="140">
-              <template #default="{ row }">
-                <StatusTag :status="row.status" />
-              </template>
-            </el-table-column>
-            <el-table-column label="Actions" min-width="300" fixed="right">
-              <template #default="{ row }">
-                <div class="row" style="gap: 6px; flex-wrap: wrap">
-                  <el-button
-                    v-if="row.status === 2"
-                    size="small"
-                    type="primary"
-                    :loading="actingId === row.id"
-                    @click="accept(row)"
-                  >
-                    Accept
-                  </el-button>
-                  <el-button
-                    v-if="row.status === 2"
-                    size="small"
-                    :loading="actingId === row.id"
-                    @click="reject(row)"
-                  >
-                    Reject
-                  </el-button>
-                  <el-button
-                    v-if="row.status === 3"
-                    size="small"
-                    type="primary"
-                    :loading="actingId === row.id"
-                    @click="deliver(row)"
-                  >
-                    Deliver
-                  </el-button>
-                  <el-button
-                    v-if="row.status === 4"
-                    size="small"
-                    type="success"
-                    :loading="actingId === row.id"
-                    @click="complete(row)"
-                  >
-                    Complete
-                  </el-button>
-                  <el-button size="small" text @click="openDetail(row)">Details</el-button>
-                </div>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
       </div>
 
-      <EmptyState
-        v-else
-        class="surface"
-        title="No orders in this tab"
-        description="New paid orders will appear here automatically via the live stream."
-      />
+      <p v-else class="console-empty">
+        No orders in this tab. New paid tickets arrive here on their own.
+      </p>
     </template>
 
-    <el-drawer
-      v-model="drawer.visible"
-      title="Order detail"
-      :size="isMobile ? '92%' : '440px'"
-    >
-      <el-skeleton v-if="drawer.loading" :rows="7" animated />
+    <AppDrawer v-model="drawer.visible" title="Ticket" eyebrow="Order detail">
+      <div v-if="drawer.loading" class="skeleton skeleton-line" style="width: 70%"></div>
 
       <template v-else-if="drawer.order">
-        <div class="drawer-section">
-          <h4>Order</h4>
-          <div class="drawer-line">
-            <strong>{{ drawer.order.number }}</strong>
+        <div class="drawer__section">
+          <div class="drawer__line">
+            <strong class="mono">{{ drawer.order.number }}</strong>
             <span class="spacer"></span>
             <StatusTag :status="drawer.order.status" />
           </div>
-          <div class="admin-note">Placed {{ formatTime(drawer.order.orderTime) }}</div>
+          <p class="micro muted">Placed {{ formatTime(drawer.order.orderTime) }}</p>
         </div>
 
-        <div class="drawer-section">
+        <div class="drawer__section">
           <h4>Customer</h4>
-          <div class="drawer-line">{{ drawer.order.consignee }} · {{ drawer.order.phone }}</div>
-          <div class="admin-note">{{ drawer.order.address }}</div>
-          <div v-if="drawer.order.remark" class="admin-note" style="margin-top: 6px">
-            Remark: {{ drawer.order.remark }}
-          </div>
+          <div class="drawer__line">{{ drawer.order.consignee }} · {{ drawer.order.phone }}</div>
+          <p class="small muted" style="line-height: 1.5">{{ drawer.order.address }}</p>
+          <p v-if="drawer.order.remark" class="small" style="margin-top: 8px">
+            <span class="muted">Remark:</span> {{ drawer.order.remark }}
+          </p>
+          <p class="micro muted" style="margin-top: 6px">
+            Tableware: {{ drawer.order.tablewareNumber }} {{ drawer.order.tablewareNumber === 1 ? 'set' : 'sets' }}
+          </p>
         </div>
 
-        <div class="drawer-section">
+        <div class="drawer__section">
           <h4>Items</h4>
-          <div v-for="item in drawer.order.items" :key="item.id" class="drawer-line">
+          <div v-for="item in drawer.order.items" :key="item.id" class="drawer__line">
             <span style="flex: 1">
               {{ item.name }}
-              <span class="muted">
-                {{ item.dishFlavor ? `· ${item.dishFlavor}` : '' }} × {{ item.number }}
-              </span>
+              <span class="muted micro">{{ item.dishFlavor ? `· ${item.dishFlavor}` : '' }} × {{ item.number }}</span>
             </span>
-            <span class="price">{{ money(item.subtotal) }}</span>
+            <span class="money">{{ money(item.subtotal) }}</span>
           </div>
-          <div class="summary-total">
+          <div class="drawer__total">
             <span>Total</span>
-            <span class="price">{{ money(drawer.order.amount) }}</span>
+            <strong>{{ money(drawer.order.amount) }}</strong>
           </div>
         </div>
 
-        <div class="drawer-actions">
-          <el-button
-            v-if="drawer.order.status === 2"
-            type="primary"
-            :loading="actingId === drawer.order.id"
-            @click="accept(drawer.order)"
-          >
-            Accept
-          </el-button>
-          <el-button
-            v-if="drawer.order.status === 2"
-            :loading="actingId === drawer.order.id"
-            @click="reject(drawer.order)"
-          >
-            Reject
-          </el-button>
-          <el-button
-            v-if="drawer.order.status === 3"
-            type="primary"
-            :loading="actingId === drawer.order.id"
-            @click="deliver(drawer.order)"
-          >
-            Out for delivery
-          </el-button>
-          <el-button
-            v-if="drawer.order.status === 4"
-            type="success"
-            :loading="actingId === drawer.order.id"
-            @click="complete(drawer.order)"
-          >
-            Complete
-          </el-button>
+        <div class="drawer__section" style="border-bottom: 0">
+          <div class="row" style="flex-wrap: wrap">
+            <button
+              v-if="drawer.order.status === 2"
+              type="button"
+              class="btn btn--primary btn--small"
+              :disabled="actingId === drawer.order.id"
+              @click="accept(drawer.order)"
+            >
+              Accept
+            </button>
+            <button
+              v-if="drawer.order.status === 2"
+              type="button"
+              class="btn btn--quiet btn--small"
+              :disabled="actingId === drawer.order.id"
+              @click="reject(drawer.order)"
+            >
+              Reject
+            </button>
+            <button
+              v-if="drawer.order.status === 3"
+              type="button"
+              class="btn btn--primary btn--small"
+              :disabled="actingId === drawer.order.id"
+              @click="deliver(drawer.order)"
+            >
+              Hand to rider
+            </button>
+            <button
+              v-if="drawer.order.status === 4"
+              type="button"
+              class="btn btn--primary btn--small"
+              :disabled="actingId === drawer.order.id"
+              @click="complete(drawer.order)"
+            >
+              Complete
+            </button>
+          </div>
         </div>
       </template>
-    </el-drawer>
+    </AppDrawer>
   </div>
 </template>
 
 <script setup>
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import EmptyState from '@/components/EmptyState.vue'
+import AppDrawer from '@/components/AppDrawer.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import {
@@ -255,7 +261,9 @@ import {
 } from '@/api/admin'
 import { useViewport } from '@/composables/useViewport'
 import { useAuthStore } from '@/stores/auth'
+import { promptDialog } from '@/utils/dialog'
 import { formatTime, money } from '@/utils/format'
+import { toast } from '@/utils/toast'
 
 const { isMobile } = useViewport()
 const auth = useAuthStore()
@@ -269,6 +277,7 @@ const tabs = [
   { value: 'all', label: 'All' }
 ]
 
+const counts = ref({})
 const active = ref(2)
 const orders = ref([])
 const loading = ref(false)
@@ -296,11 +305,8 @@ function connectStream() {
   }
   source.onerror = () => {
     sseState.value = 'connecting'
-    // EventSource reconnects automatically; keep the source open.
   }
-  source.addEventListener('orders-changed', () => {
-    load()
-  })
+  source.addEventListener('orders-changed', () => load())
 }
 
 function changeTab(value) {
@@ -315,12 +321,16 @@ async function load() {
   }
   loading.value = true
   try {
-    orders.value = await getBoard({
+    const rows = await getBoard({
       status: active.value === 'all' ? undefined : Number(active.value),
       size: 100
     })
+    orders.value = rows
+    const next = { ...counts.value }
+    next[active.value] = rows.length
+    counts.value = next
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     loading.value = false
     if (pendingReload.value) {
@@ -348,24 +358,22 @@ async function act(row, action, message) {
   actingId.value = row.id
   try {
     await action()
-    ElMessage.success(message)
+    toast.success(message)
     await load()
-    if (drawer.visible) {
-      drawer.order = await getAdminOrder(row.id)
-    }
+    if (drawer.visible) drawer.order = await getAdminOrder(row.id)
   } catch {
-    // Interceptor shows the message.
+    /* reported by the request layer */
   } finally {
     actingId.value = null
   }
 }
 
 function accept(row) {
-  act(row, () => acceptOrder(row.id), 'Order accepted')
+  act(row, () => acceptOrder(row.id), 'Ticket accepted')
 }
 
 function deliver(row) {
-  act(row, () => deliverOrder(row.id), 'Order is out for delivery')
+  act(row, () => deliverOrder(row.id), 'Handed to the rider')
 }
 
 function complete(row) {
@@ -373,19 +381,64 @@ function complete(row) {
 }
 
 async function reject(row) {
-  let reason
-  try {
-    const response = await ElMessageBox.prompt('Reason shown to the customer', 'Reject order', {
-      inputPattern: /\S+/,
-      inputErrorMessage: 'Enter a reason',
-      confirmButtonText: 'Reject order',
-      cancelButtonText: 'Keep order',
-      type: 'warning'
-    })
-    reason = response.value
-  } catch {
-    return
-  }
-  act(row, () => rejectOrder(row.id, reason), 'Order rejected, stock restored and payment refunded')
+  const reason = await promptDialog({
+    title: 'Reject this ticket?',
+    message: 'The customer sees the reason. Stock is returned and the payment refunded.',
+    placeholder: 'Why is the kitchen rejecting it?',
+    confirmText: 'Reject ticket',
+    cancelText: 'Keep it',
+    required: true,
+    danger: true
+  })
+  if (reason === null) return
+  await act(row, () => rejectOrder(row.id, reason.trim()), 'Ticket rejected · stock and payment returned')
 }
 </script>
+
+<style scoped>
+.order-link {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  text-align: left;
+  border-bottom: 1px solid transparent;
+}
+
+.order-link:hover {
+  border-bottom-color: var(--line-strong);
+}
+
+.board-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.board-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+
+.board-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.board-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.board-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>

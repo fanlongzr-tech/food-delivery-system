@@ -1,107 +1,124 @@
 <template>
-  <div class="admin-shell">
-    <AdminSidebarNav
-      v-if="!isMobile"
-      :collapsed="sidebarCollapsed"
-      @navigate="drawerOpen = false"
-    />
+  <div class="console">
+    <aside class="console__rail" :class="{ 'is-open': railOpen }" aria-label="Merchant sections">
+      <router-link to="/admin/dashboard" class="console__brand" @click="railOpen = false">
+        <span class="brand-seal" aria-hidden="true">九</span>
+        <span class="console__brand-text">
+          Kowloon Bites
+          <small>Merchant console</small>
+        </span>
+      </router-link>
 
-    <el-drawer
-      v-if="isMobile"
-      v-model="drawerOpen"
-      direction="ltr"
-      size="260px"
-      :with-header="false"
-      class="admin-nav-drawer"
-      append-to-body
-    >
-      <AdminSidebarNav embedded @navigate="drawerOpen = false" />
-    </el-drawer>
+      <nav class="console-nav">
+        <router-link
+          v-for="(link, index) in links"
+          :key="link.name"
+          :to="link.to"
+          :class="{ 'is-active': route.name === link.name }"
+          @click="railOpen = false"
+        >
+          <span class="console-nav__index">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span>{{ link.label }}</span>
+        </router-link>
+      </nav>
 
-    <main class="admin-main">
-      <header class="admin-topbar">
+      <div class="console__rail-foot">
+        <div>
+          Signed in as
+          <strong>{{ auth.displayName }}</strong>
+        </div>
+        <button type="button" @click="signOut">Sign out</button>
+      </div>
+    </aside>
+
+    <div v-if="railOpen" class="rail-scrim" @click="railOpen = false"></div>
+
+    <div class="console__main">
+      <header class="console__topbar">
         <button
-          v-if="isMobile"
-          class="admin-menu-button"
           type="button"
+          class="icon-btn console__burger"
           aria-label="Open navigation"
-          @click="drawerOpen = true"
+          @click="railOpen = true"
         >
-          <svg
-            viewBox="0 0 24 24"
-            width="19"
-            height="19"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-          >
-            <path d="M4 7h16M4 12h16M4 17h16" />
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.4" />
           </svg>
         </button>
-        <button
-          v-else-if="isDesktop"
-          class="admin-menu-button"
-          type="button"
-          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-          @click="collapsed = !collapsed"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="19"
-            height="19"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-          >
-            <path v-if="collapsed" d="M9 6l6 6-6 6" />
-            <path v-else d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <h1>{{ title }}</h1>
-        <span class="spacer"></span>
-        <span class="admin-user">{{ auth.displayName }}</span>
+        <p class="console__crumb">
+          <span>Console</span>
+          <span class="console__crumb-sep" aria-hidden="true">/</span>
+          <span class="console__crumb-here">{{ title }}</span>
+        </p>
+        <p class="eyebrow eyebrow--plain">{{ subtitle }}</p>
       </header>
 
-      <div v-if="isMobile" class="admin-mobile-banner">
-        Best viewed on a tablet or desktop. Pull the menu open with ☰.
-      </div>
-
-      <div class="admin-content">
+      <div class="console__content">
         <router-view />
       </div>
-    </main>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import AdminSidebarNav from '@/layouts/AdminSidebarNav.vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useViewport } from '@/composables/useViewport'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
-const { isMobile, isTablet, isDesktop } = useViewport()
+const railOpen = ref(false)
 
-const drawerOpen = ref(false)
-const collapsed = ref(false)
-// md is always the 64px icon rail; lg/xl can toggle it manually.
-const sidebarCollapsed = computed(() => isTablet.value || collapsed.value)
+const links = [
+  { name: 'admin-dashboard', to: '/admin/dashboard', label: 'Overview' },
+  { name: 'admin-orders', to: '/admin/orders', label: 'Order board' },
+  { name: 'admin-sales', to: '/admin/sales', label: 'Sales & plans' },
+  { name: 'admin-categories', to: '/admin/categories', label: 'Categories' },
+  { name: 'admin-dishes', to: '/admin/dishes', label: 'Dishes' },
+  { name: 'admin-setmeals', to: '/admin/setmeals', label: 'Combos' },
+  { name: 'admin-employees', to: '/admin/employees', label: 'Employees' },
+  { name: 'admin-users', to: '/admin/users', label: 'Customers' }
+]
 
-const title = computed(() => {
-  const titles = {
-    'admin-dashboard': 'Overview',
-    'admin-orders': 'Order board',
-    'admin-sales': 'Sales & query plans',
-    'admin-categories': 'Categories',
-    'admin-dishes': 'Dishes',
-    'admin-setmeals': 'Setmeals',
-    'admin-employees': 'Employees',
-    'admin-users': 'Customers'
+const meta = {
+  'admin-dashboard': ['Overview', 'Live snapshot'],
+  'admin-orders': ['Order board', 'Kitchen queue'],
+  'admin-sales': ['Sales & plans', 'Analytics'],
+  'admin-categories': ['Categories', 'Menu structure'],
+  'admin-dishes': ['Dishes', 'Menu'],
+  'admin-setmeals': ['Combos', 'Menu'],
+  'admin-employees': ['Employees', 'Team'],
+  'admin-users': ['Customers', 'Support']
+}
+
+const title = computed(() => meta[route.name]?.[0] || 'Merchant console')
+const subtitle = computed(() => meta[route.name]?.[1] || 'Kowloon Bites')
+
+watch(
+  () => route.fullPath,
+  () => {
+    railOpen.value = false
   }
-  return titles[route.name] || 'Merchant console'
-})
+)
+
+function signOut() {
+  auth.logout()
+  router.push('/admin/login')
+}
 </script>
+
+<style scoped>
+.rail-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(23, 19, 14, 0.4);
+}
+
+@media (min-width: 901px) {
+  .rail-scrim {
+    display: none;
+  }
+}
+</style>

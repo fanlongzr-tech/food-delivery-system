@@ -12,9 +12,10 @@ state; the frontend never sends prices.
 > search, optimistic updates, a status timeline, ECharts, ESLint/Prettier/Vitest, route-level code
 > splitting and system dark mode. M3 adds the five-tier breakpoint system: phone tabs → tablet
 > two-column with a cart drawer → desktop three columns, plus the merchant drawer / 64px rail /
-> 220px sidebar forms and touch-detail tuning. v1.1.0 adds a Meituan-inspired yellow/black theme
-> across both apps: yellow header, white cards, red prices, a floating cart on phones and a black
-> merchant sidebar with yellow active states.
+> 220px sidebar forms and touch-detail tuning. v1.1.0 added a Meituan-inspired yellow/black theme
+> across both apps. **v2.0.0 replaces that theme and drops Element Plus**: a hand-built rice-paper /
+> ink / lacquer system, real photography, serif display type and hairline rules, with one shared
+> token sheet behind every screen (see §10).
 
 ## 1. Architecture
 
@@ -54,7 +55,7 @@ Design rules used throughout:
 | API docs | springdoc-openapi 2.8.17 / Swagger UI |
 | Concurrency lab | naive / atomic / pessimistic strategies, per-request isolation override, virtual-thread stress profile |
 | Realtime | Server-Sent Events (SSE) for the merchant order board |
-| Frontend | Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Element Plus 2.14, Axios, ECharts 6 |
+| Frontend | Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Axios, ECharts 6 — no UI kit, one hand-built token sheet |
 | Frontend tooling | ESLint 10 (flat config), Prettier 3, Vitest 5 |
 | Database | MySQL 8.4.9, InnoDB, default REPEATABLE READ |
 | Build | Maven Wrapper (`backend/mvnw.cmd` / `backend/mvnw`), npm |
@@ -356,37 +357,44 @@ order history with keyset infinite scrolling and Q12 stats, receipt with pay/can
 address book (create / edit / default / delete). Merchant console: login, dashboard, SSE order board,
 sales/EXPLAIN, categories, dishes, setmeals, employees and customer lookup.
 
-- Visual system (Meituan-inspired): yellow `#FFD100` header and primary buttons with black text,
-  white rounded cards on a light grey canvas, red prices, soft status pills, and a black floating
-  cart bar on phones. Dark mode maps the same tokens to charcoal surfaces with yellow accents.
+| Customer, 1440 | Customer, 390 |
+| :--- | :--- |
+| ![Customer home at 1440px](docs/screenshots/home-desktop.png) | ![Customer home at 390px](docs/screenshots/home-phone.png) |
+| ![Checkout at 1440px](docs/screenshots/checkout-desktop.png) | ![Checkout at 390px](docs/screenshots/checkout-phone.png) |
+
+![Merchant order board](docs/screenshots/console-orders.png)
+
+- Visual system: rice paper `#f4efe4`, ink `#17130e`, lacquer `#a32b22`, a serif display face
+  (Songti SC / Noto Serif CJK) over a grotesque body face, 2–6px corners and hairline rules
+  instead of shadows. Element Plus is gone; buttons, fields, selects, switches, steppers,
+  segmented tabs, tags, tables, modals, drawers and toasts are hand-built on one token sheet
+  (`styles/tokens.css` + `styles/base.css`). No dark mode in this release — the palette is the design.
+- Photography: eight CC-licensed frames in `public/photos` (siu mei window, roast goose, char siu,
+  dai pai dong, four dishes). `utils/photos.js` maps dish names to files, `FoodThumb` falls back to
+  a lacquer mark when a name has no photo, and the footer carries a single credit line for the set.
 
 - Axios attaches the bearer token and normalizes errors; 401 clears the session.
 - Amounts are rendered from backend values; the only client-side sum is the fixed ¥2.00 packaging fee
   preview at checkout, and the server recalculates the final amount.
-- Element Plus components are imported on demand by `unplugin-vue-components`; pages are lazy-loaded
-  route chunks, so ECharts and the admin screens never enter the customer first-load bundle.
-- M2 UX: shared `PageSkeleton` (cards / list / table / detail) and `EmptyState` components, debounced
-  dish and phone search, optimistic cart quantity/removal and dish on/off-sale toggles with rollback,
-  `el-steps` order timeline, cancel/reject reason prompts, and lazy `src` images in `FoodThumb` with
-  a colour fallback (the current seed rows have no image files).
-- Dashboard and Sales use ECharts (tree-shaken `echarts/core`); charts re-render on resize and when
-  the OS colour scheme changes.
-- Theme follows `prefers-color-scheme`; `useSystemTheme` toggles Element Plus dark tokens on `<html>`
-  before first paint. No manual switch and no vue-i18n in this release (both optional in the design
-  document).
+- Route-level code splitting: every page is a lazy chunk, so ECharts and the console never enter the
+  customer first load. The ECharts chunk is 490 kB (166 kB gzip) and loads only on the two report
+  screens.
+- Shared `PageSkeleton` / `EmptyState`, debounced dish and phone search, optimistic cart quantity and
+  dish on/off-sale toggles with rollback, a five-step receipt timeline, and one toast host plus one
+  dialog host (`confirmDialog()` / `promptDialog()`) replacing the old message-box calls.
+- Dashboard and Sales use ECharts (tree-shaken `echarts/core`); charts resize with their container
+  and read the palette from the CSS tokens.
 - The order board uses `EventSource('/api/admin/orders/stream?token=…')`; the backend publishes
   `orders-changed` after checkout, payment, cancellation and merchant transitions. EventSource cannot
   set headers, so the admin JWT is passed as a query parameter on that one endpoint.
-- Responsive structure (§10, M3), five breakpoints `xs < 640 / sm 640–767 / md 768–1023 /
-  lg 1024–1279 / xl ≥ 1280`:
-  - Customer phone: horizontal chip rail, 1 column (2 at ≥640), a 3-tab bar (Home / Orders /
-    Account) and a floating black cart bar with total and Checkout.
-  - Customer tablet: 160px category sidebar + 2-column menu; the header Cart button opens a 380px
-    right-hand drawer instead of the tab bar.
-  - Customer desktop: 200px categories + 3-column vertical cards + 320px sticky cart panel.
-  - Merchant phone: hamburger drawer, desktop recommendation banner, order/dish/customer lists as
-    cards.
-  - Merchant tablet: fixed 64px icon rail; desktop: 220px sidebar with a manual collapse toggle.
+- Responsive structure, four breakpoints `1180 / 980 / 860 / 620`:
+  - Customer desktop (≥1181): 1200px wrap, 168px category rail + dish rows + 306px sticky docket.
+  - Customer laptop (861–1180): 152px rail + dish rows; the docket collapses into the header cart
+    drawer.
+  - Customer phone/tablet (≤860): photo-first hero, single-column menu without the rail, 3-tab bar
+    and a floating total bar that appears only after the hero has scrolled away.
+  - Merchant console: 236px numbered rail; off-canvas under 900px behind a hamburger and scrim;
+    wide tables scroll inside their frame.
 - Touch details: 44px minimum action targets on phones, 16px inputs (prevents iOS zoom), safe-area
   padding on the tab bar, `touch-action: manipulation`, hover lift disabled under `hover: none`.
 - LAN device test: `cd frontend && npm.cmd run dev -- --host`, then open
@@ -441,7 +449,11 @@ On macOS/Linux use `npm run <script>` with the same names.
 | M3 interactions | tablet header opens the cart drawer; desktop sidebar collapses to 64px and back |
 | M3 touch | 44px buttons/tabs, 16px inputs; landscape 844×390 has no overflow |
 | M3 dark | customer and admin at 390/1024px in dark mode, no overflow |
-| UI redesign | Meituan-style yellow/black theme on every customer and merchant page; shop header, category rail/sidebar, floating cart, 3-tab bar and yellow merchant rail; screenshots at 375/390/768/1024/1440px plus dark mode, no overflow |
+| v1.1.0 UI redesign | Meituan-style yellow/black theme on every customer and merchant page; shop header, category rail/sidebar, floating cart, 3-tab bar and yellow merchant rail; screenshots at 375/390/768/1024/1440px plus dark mode, no overflow |
+| v2.0.0 screens | customer and merchant at 1440/1024/768/390px: `scrollWidth == innerWidth`, zero console errors, no Element Plus selectors left in `src/` |
+| v2.0.0 motion | nav underline draws, dish thumbs and chapter photos zoom 1.03–1.035, buttons step 1px, no scroll-triggered fade-ins or parallax |
+| v2.0.0 mobile | floating total bar appears only after the hero; category chips wrap at 44px; checkout bar clears the tab bar; credits line clears both |
+| v2.0.0 fixes | rail re-syncs above the menu; category anchors land 94px from the top; confirm dialog paints above the drawer; `1 set` / `1 line` plurals |
 
 ## 12. Repository layout
 
@@ -505,6 +517,21 @@ UI pass (v1.1.0):
 - Meituan-inspired yellow/black visual system across all customer and merchant pages, including the
   shop header, category rail/sidebar, floating cart, 3-tab bar, status pills and dark-mode palette.
   No API or schema changes.
+
+Frontend rewrite (v2.0.0):
+
+- Element Plus, `unplugin-auto-import` and `unplugin-vue-components` removed; the UI is built from
+  one token sheet (`styles/tokens.css`), a base layer (`styles/base.css`) and two page layers
+  (`storefront.css`, `console.css`), with `ToastHost`, `DialogHost`, `AppModal`, `AppDrawer`,
+  `AppSwitch`, `QtyStepper` and `FoodThumb` as the shared primitives.
+- Rice paper, ink and lacquer palette; Songti/Noto Serif display type; square 2–6px corners;
+  hairline rules; no shadows, no dark mode. Eight CC-licensed photographs in `public/photos` with a
+  single credit line in the footer; dish photos resolve by name with a lacquer fallback.
+- Every route and API contract kept: same `/api/user/**` and `/api/admin/**` calls, keyset paging,
+  idempotency key, SSE order stream, 42201/42202/40901 handling and EXPLAIN columns.
+- Fixed on the way: the category rail now re-syncs when scrolling back above the menu, category
+  anchors land below the sticky header, `1 sets` / `1 items` plurals, the confirm dialog now sits
+  above the order drawer, and the mobile checkout bar no longer covers the primary action.
 
 Not implemented (optional): setmeal linkage deduction and the deliberate deadlock demo from M1, plus
 vue-i18n and a manual dark-mode switch from M2.

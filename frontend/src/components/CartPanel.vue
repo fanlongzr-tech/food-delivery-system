@@ -1,108 +1,128 @@
 <template>
-  <div class="cart-panel">
-    <div class="cart-panel-head">
-      <strong>Your cart</strong>
-      <span class="muted">{{ cart.totalNumber }} item{{ cart.totalNumber === 1 ? '' : 's' }}</span>
+  <div class="docket">
+    <div class="docket__head">
+      <span>Docket</span>
+      <span>{{ cart.totalNumber }} item{{ cart.totalNumber === 1 ? '' : 's' }}</span>
     </div>
 
-    <div v-if="cart.items.length" class="cart-panel-list">
-      <div v-for="item in cart.items" :key="item.id" class="cart-panel-row">
-        <FoodThumb :name="item.name" :seed="item.dishId || item.setmealId || item.id" />
-        <div class="cart-panel-info">
-          <div class="cart-panel-name">{{ item.name }}</div>
-          <div class="muted cart-panel-meta">
-            {{ money(item.amount) }} · {{ item.dishFlavor || 'No options' }}
-          </div>
-          <div class="cart-panel-stepper">
-            <button
-              type="button"
-              :aria-label="`Remove one ${item.name}`"
-              :disabled="item.number <= 1"
-              @click="setNumber(item, item.number - 1)"
-            >
-              −
-            </button>
-            <span>{{ item.number }}</span>
-            <button
-              type="button"
-              :aria-label="`Add one ${item.name}`"
-              @click="setNumber(item, item.number + 1)"
-            >
-              +
-            </button>
+    <ul v-if="cart.items.length" class="docket__list">
+      <li v-for="item in cart.items" :key="item.id" class="docket__item">
+        <div>
+          <div class="docket__name">{{ item.name }}</div>
+          <div class="docket__meta">
+            {{ item.dishFlavor || 'No options' }} · {{ money(item.amount) }}
           </div>
         </div>
-        <span class="price cart-panel-subtotal">{{ money(item.subtotal) }}</span>
-      </div>
+        <div class="docket__amount">{{ money(item.subtotal) }}</div>
+        <div class="docket__controls">
+          <QtyStepper
+            :model-value="item.number"
+            :min="1"
+            :max="99"
+            :label="item.name"
+            @update:model-value="setNumber(item, $event)"
+          />
+          <button type="button" class="docket__remove" @click="remove(item)">Remove</button>
+        </div>
+      </li>
+    </ul>
+
+    <div v-else class="docket__empty">
+      <p>Nothing on the docket yet.</p>
+      <router-link to="/" class="link-draw" @click="emit('navigate')">See the menu</router-link>
     </div>
 
-    <EmptyState
-      v-else
-      class="cart-panel-empty"
-      title="Cart is empty"
-      description="Add a dish from the menu to start an order."
-    />
+    <template v-if="cart.items.length">
+      <div class="docket__totals">
+        <div>
+          <span>Subtotal</span>
+          <span>{{ money(cart.totalAmount) }}</span>
+        </div>
+        <div>
+          <span>Packaging</span>
+          <span>{{ money(PACK_FEE) }}</span>
+        </div>
+        <div class="docket__grand">
+          <span>Total</span>
+          <span>{{ money(total) }}</span>
+        </div>
+      </div>
 
-    <div v-if="cart.items.length" class="cart-panel-foot">
-      <div class="summary-row">
-        <span>Subtotal</span>
-        <span>{{ money(cart.totalAmount) }}</span>
-      </div>
-      <div class="summary-row">
-        <span>Packaging</span>
-        <span>{{ money(PACK_FEE) }}</span>
-      </div>
-      <div class="summary-total">
-        <span>Total</span>
-        <span class="price">{{ money(total) }}</span>
-      </div>
-      <el-button type="primary" size="large" class="cart-panel-checkout" @click="goCheckout">
+      <router-link
+        to="/checkout"
+        class="btn btn--primary btn--block docket__action"
+        @click="emit('navigate')"
+      >
         Checkout
-      </el-button>
-      <router-link to="/cart" class="cart-panel-link" @click="emit('navigate')">
-        Open full cart →
       </router-link>
-    </div>
+      <p class="docket__note">Prices and stock are checked again when the kitchen takes the order.</p>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import EmptyState from '@/components/EmptyState.vue'
-import FoodThumb from '@/components/FoodThumb.vue'
-import { getCart, updateCart } from '@/api/user'
+import QtyStepper from '@/components/QtyStepper.vue'
+import { getCart, removeCart, updateCart } from '@/api/user'
 import { useCartStore } from '@/stores/cart'
 import { money } from '@/utils/format'
-
-const PACK_FEE = 2
+import { PACK_FEE, totalWithPack } from '@/utils/pricing'
 
 const emit = defineEmits(['navigate'])
-const router = useRouter()
 const cart = useCartStore()
-const total = computed(() => (Number(cart.totalAmount || 0) + PACK_FEE).toFixed(2))
-let requestToken = 0
+const total = computed(() => totalWithPack(cart.totalAmount))
+
+let token = 0
 
 async function setNumber(item, value) {
-  if (value < 1) return
-  const token = ++requestToken
+  if (!value || value === item.number) return
+  const mine = ++token
   cart.updateItemLocally(item.id, value)
   try {
     const data = await updateCart(item.id, value)
-    if (token === requestToken) cart.setCart(data)
+    if (mine === token) cart.setCart(data)
   } catch {
-    if (token === requestToken) {
+    if (mine === token) {
       try {
         cart.setCart(await getCart())
       } catch {
-        // Interceptor shows the message.
+        /* the request layer already reported it */
       }
     }
   }
 }
 
-function goCheckout() {
-  emit('navigate')
-  router.push('/checkout')
+async function remove(item) {
+  const mine = ++token
+  cart.removeItemLocally(item.id)
+  try {
+    const data = await removeCart(item.id)
+    if (mine === token) cart.setCart(data)
+  } catch {
+    if (mine === token) {
+      try {
+        cart.setCart(await getCart())
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 }
 </script>
+
+<style scoped>
+.docket__empty {
+  padding: 18px 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.docket__empty .link-draw {
+  align-self: flex-start;
+  font-size: 12.5px;
+  color: var(--lacquer);
+}
+</style>
