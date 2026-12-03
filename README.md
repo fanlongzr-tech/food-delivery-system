@@ -4,7 +4,7 @@ Online food delivery demo (Meituan Waimai / HungryPanda style) with a customer o
 merchant back-office. MySQL is the system of record; the backend owns pricing, stock and order
 state; the frontend never sends prices.
 
-> **v1.1.0 — M0–M3 complete and verified (2026-12-02).** The customer flow
+> **v2.0.0 — M0–M3 complete and verified (2026-12-02).** The customer flow
 > login → browse → cart → checkout → pay → merchant accept → deliver → complete works on phone,
 > tablet and desktop. M1 adds three stock strategies, isolation switching, a virtual-thread stress
 > matrix, keyset pagination, full admin CRUD, address management, Q12/Q14/Q15 + EXPLAIN, SSE, unpaid
@@ -184,7 +184,7 @@ Customer login is intentionally simulated for development. The production replac
 instead of accepting a phone number. Seeded employee passwords are MD5; the first successful login
 upgrades them to BCrypt, and employees created from the console are written as BCrypt.
 
-## 8. API (v1.1.0)
+## 8. API (v2.0.0)
 
 All responses use `{ "code": 0, "message": "ok", "data": ... }` and carry an `X-Request-Id` header.
 Customer endpoints require a `USER` token; merchant endpoints require an `ADMIN` token
